@@ -3,7 +3,3 @@ export function debug(msg, obj) {
     console.debug((msg ? msg + ' ' : '') + (obj ? JSON.stringify(obj, null, 2) : ''));
   }
 }
-
-export function log(msg, obj) {
-  console.log((msg ? msg + ' ' : '') + (obj ? JSON.stringify(obj, null, 2) : ''));
-}

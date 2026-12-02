@@ -5,13 +5,9 @@ import {
   timer__create, timer__dismiss, timer__show,
 } from '/workspace/agl-common/lib/tool/adb.coffee';
 import { desk_light, pc_light_color } from '/workspace/agl-common/lib/tool/home.coffee';
-
 const _scriptStart = Date.now();
-
 let finalOutput = { output: null, summary: '(agent produced no summary)' };
-
 const agent = await Agent.factory({
-  // model omitted → ~/.config/agl/config.yaml default_model
   parallel_tools: true,
   system_prompt:
     'You are a personal assistant agent.\n' +
@@ -40,7 +36,6 @@ const agent = await Agent.factory({
     },
   },
 });
-
 agent.Tool(desk_light);
 agent.Tool(pc_light_color);
 agent.Tool(alarm__create);
@@ -52,7 +47,6 @@ agent.Tool(alarm__snooze);
 agent.Tool(timer__create);
 agent.Tool(timer__dismiss);
 agent.Tool(timer__show);
-
 const prompt = process.argv.slice(2).join(' ');
 if (!prompt) {
   console.error('Usage: bun src/agents/home.mjs <prompt>\n');
@@ -74,9 +68,7 @@ if (!prompt) {
   console.error('  show timers');
   process.exit(1);
 }
-
 await agent.run({ prompt });
-
 const totalMs = Date.now() - _scriptStart;
 const ok = finalOutput.output === true;
 console.log(

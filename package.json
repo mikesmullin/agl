@@ -7,14 +7,10 @@
   "exports": {
     ".": "./src/agent.mjs",
     "./providers/generic": "./src/providers/generic.mjs",
-    "./providers/copilot": "./src/providers/copilot.mjs",
     "./providers/meta": "./src/providers/generic.mjs",
     "./providers/muse": "./src/providers/generic.mjs",
-    "./providers/llama-server": "./src/providers/generic.mjs",
+    "./providers/local-server": "./src/providers/generic.mjs",
     "./providers/openai": "./src/providers/generic.mjs"
-  },
-  "scripts": {
-    "test": "bun test"
   },
   "files": [
     "src/agent.mjs",
@@ -28,8 +24,7 @@
     "llm",
     "tool-calling",
     "bun",
-    "openai-compatible",
-    "copilot"
+    "openai-compatible"
   ],
   "author": "Bob <Bob@smullindesign.com>",
   "license": "MIT",

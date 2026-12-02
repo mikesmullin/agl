@@ -24,39 +24,52 @@ Omit `model` (or pass `null` / `''`) to use the user default from
 `~/.config/agl/config.yaml`:
 
 ```yaml
-default_model: llama-server:gemma-4-12b-qat
+default_model: local-server:default
 
-# Dynamic provider map: provider_name → OpenAI-compatible endpoint.
-# `{{model}}` substitutes the model id into the URL when present;
-# otherwise the model id rides the request body. Credentials via env:
-# <PROVIDER>_API_KEY / <PROVIDER>_CA_FILE (uppercased, dashes → underscores),
-# or object-form entries with a literal api_key / ca_file in the config.
-endpoints:
-  local:
-    url: https://127.0.0.1:1234
-    api_key: <literal-key-or-edit-me>
-  mycloud: http://127.0.0.1:8788/{{model}}
-  # Providers that used to be built in are now just entries here:
-  xai: https://api.x.ai
-
-context_windows:
-  llama-server:
-    default: 1048576
-    gemma-4-12b-qat: 1048576
-  xai:
-    default: 131072
-    grok-4.6: 500000
+# Providers map (pi-style models.json translation). Provider ids are dynamic:
+# `provider:model` resolves to providers.<provider>. Any provider here routes
+# through the generic OpenAI-compatible client (`api` defaults to
+# "openai-completions"). `{{model}}` substitutes the model id into the URL
+# when present; otherwise the model id rides the request body.
+providers:
+  local-server:
+    baseUrl: http://localhost:1234/v1
+    api: openai-completions
+    apiKey: ignored
+    compat:
+      supportsDeveloperRole: false
+    models:
+      - id: default
+        name: Qwen 3.8 27B local
+        reasoning: true
+        input: [text, image]
+        contextWindow: 262144
+        maxTokens: 32000
+  openrouter:
+    baseUrl: https://openrouter.ai/api/v1
+    api: openai-completions
+    apiKey: $OPENROUTER_API_KEY   # literal also works; $NAME interpolates env
+    compat:
+      openRouterRouting:          # forwarded as the request's `provider` field
+        only: [alibaba]
+        allow_fallbacks: false
+    models:
+      - id: deepseek/deepseek-v4.1-flash-1017
+        name: DeepSeek v4.1 flash
+        contextWindow: 1000000
+        reasoning: true
+        input: [text]
 ```
 
 That file is re-read on every inference when the caller omitted a model, and
 on every `resolveContextWindow` / `listModels` call, so a disk edit switches
 every AGL-dependent app without a restart and without probing providers.
 Override the path with `AGL_CONFIG_PATH`. If the file is missing, AGL falls
-back to `llama-server:gemma-4-12b-qat` and a 32_768 token window.
+back to `local-server:default` and a 32_768 token window.
 
 The bare word `default` (provider omitted) resolves through `default_model` —
-e.g. with `default_model: local:default`, the model string `default` routes to
-the `local` endpoint with model id `default`.
+e.g. with `default_model: local-server:default`, the model string `default` routes to
+the `local-server` entry with model id `default`.
 
 ```js
 import Agent from 'agl-ai';
@@ -66,21 +79,21 @@ const agent = await Agent.factory({
   system_prompt: 'You are a helpful assistant.',
 });
 
-// Simple completion with an explicit model. `xai` is not a built-in
-// provider — it resolves through the `endpoints` map above to the generic
-// OpenAI-compatible client, with XAI_API_KEY as the credential.
+// Simple completion with an explicit model. `openrouter` is not a built-in
+// provider — it resolves through the `providers` map above to the generic
+// OpenAI-compatible client, with the map's apiKey as the credential.
 const grok = await Agent.factory({
-  model: 'xai:grok-4-1-fast-reasoning',
+  model: 'openrouter:deepseek',
   system_prompt: 'You are a helpful assistant. The date is {{date}}.',
   locals: { date: new Date().toLocaleString() }, // optional Handlebars-like substitution
   reasoning_effort: 'high', // optional; omitted/blank → provider default
 });
 const result = await agent.run({ prompt: 'What is 2+2?' });
 
-// A dynamic provider — endpoint from the config `endpoints` map
-// ({{model}} template). Per-agent overrides still win when passed:
+// A dynamic provider — endpoint from the config `providers` map.
+// Per-agent overrides still win when passed:
 const llama = await Agent.factory({
-  model: 'local:qwen-3.8-27b',
+  model: 'local-server:default',
   base_url: 'https://HOST:1234', // optional — map entry otherwise
   api_key: instanceApiKey,
   ca_file: process.env.MYCLOUD_CA_FILE, // optional; default ~/.mycloud/cert.pem
@@ -135,14 +148,13 @@ literal `{{...}}`. Implementation: [src/lib/mini-handlebars.mjs](src/lib/mini-ha
 
 These are supported.
 
-AGL ships **two** provider modules. Everything else is a config entry, not
+AGL ships **one** provider module. Everything else is a config entry, not
 code.
 
 | Provider | Model format | Auth |
 |----------|-------------|------|
-| **generic** | `generic:<model>` | The one OpenAI-compatible HTTP client. Endpoint from a per-agent `base_url`, an `endpoints` map entry, or the `MYCLOUD_BASE_URL` / `LLAMA_SERVER_BASE_URL` / `OPENAI_BASE_URL` chain (default `http://127.0.0.1:1234`). Key via `<UPPER>_API_KEY`. Also serves `POST /v1/systemone` for decision models — see [`agent.switch()`](#decision-loops--agentswitch). |
-| **copilot** | `copilot:<model>` | Tokenman-injected Copilot session (device-flow + token exchange). The one genuine exception: real auth, not just a different base URL. |
-| *dynamic* (`endpoints` map) | `<name>:<model>` | Routes to **generic**; endpoint from the config map, `<UPPER>_API_KEY` / `<UPPER>_CA_FILE` env (or map-object `api_key` / `ca_file`) |
+| **generic** | `generic:<model>` | The one OpenAI-compatible HTTP client. Endpoint from a per-agent `base_url`, a `providers` map entry, or the `MYCLOUD_BASE_URL` / `LOCAL_SERVER_BASE_URL` / `OPENAI_BASE_URL` chain (default `http://127.0.0.1:1234`). Key via `<UPPER>_API_KEY`. `api` defaults to `openai-completions`; `compat.openRouterRouting` is forwarded as the request's `provider` field. Also serves `POST /v1/systemone` for decision models — see [`agent.switch()`](#decision-loops--agentswitch). |
+| *dynamic* (`providers` map) | `<name>:<model>` | Routes to **generic**; endpoint from the config map (`baseUrl` / `api` / `apiKey` / `compat` / `models`), `<UPPER>_API_KEY` / `<UPPER>_CA_FILE` env as fallback |
 | gateway / local-proxy | any `provider:model` | `Agent.factory({ proxy: 'host:port', api_key, ca_file })`. Skips provider clients; POSTs OpenAI chat completions to the proxy with the full model id. |
 
 ### Built-in endpoint names
@@ -153,7 +165,7 @@ strings keep working. They are names, not modules.
 
 | Name | Endpoint | Note |
 |------|----------|------|
-| `llama-server:<model>` | `$LLAMA_SERVER_BASE_URL` or `http://127.0.0.1:1234` | Keeps its own `context_windows.llama-server` group; never inherits `MYCLOUD_BASE_URL`. |
+| `local-server:<model>` | `$LOCAL_SERVER_BASE_URL` (legacy `$LLAMA_SERVER_BASE_URL`) or `http://127.0.0.1:1234` | The local runtimes (llama.cpp, vLLM, SGLang, …). `llama-server:` still works as a deprecated alias. |
 | `systemone:<model>` | `$SYSTEMONE_URL` or `http://127.0.0.1:1237` | The System One decision slot. Serves `/v1/systemone`; chat calls against it fail by design. |
 | `openai:<model>` | `$OPENAI_BASE_URL` or `https://api.openai.com` | |
 | `meta:<model>` / `muse:<model>` | `$META_BASE_URL` or `https://api.meta.ai` | `META_API_KEY` (legacy `MUSE_API_KEY`). Carries the two Muse quirks below. |
@@ -161,15 +173,22 @@ strings keep working. They are names, not modules.
 ### Endpoint quirks
 
 A server that *almost* speaks OpenAI is described in config instead of in a
-bespoke module. The object form of an `endpoints` entry accepts:
+bespoke module. A `providers` entry accepts agent-side `quirks` alongside
+the pi-style keys:
 
 ```yaml
-endpoints:
+providers:
   meta:
-    url: https://api.meta.ai
-    tool_choice: auto     # coerce every request to this value
-    stream: false         # never send stream:true
-    decisions: true       # native /v1/systemone decision endpoint
+    baseUrl: https://api.meta.ai
+    api: openai-completions
+    apiKey: $META_API_KEY
+    quirks:
+      tool_choice: auto   # coerce every request to this value
+      stream: false       # never send stream:true
+      decisions: true     # native /v1/systemone decision endpoint
+    models:
+      - id: muse-spark-1.3-contributor
+        contextWindow: 1048576
 ```
 
 This is how the former `meta` provider module was retired: its wire format,
@@ -182,40 +201,38 @@ built-in set for the same name.
 
 `xai`, `ollama`, `lm-studio`, `runpod`, `anthropic` and `meta` were
 **removed as modules**. All but `anthropic` were plain OpenAI-compatible
-endpoints, so an `endpoints` entry replaces each one with no loss — and keeps
-working with an existing `context_windows` group of the same name:
+endpoints, so a `providers` entry replaces each one with no loss:
 
 ```yaml
-endpoints:
-  xai: https://api.x.ai
-  ollama: http://localhost:11434
-  lm-studio: http://localhost:1234
+providers:
+  xai:
+    baseUrl: https://api.x.ai
+    models:
+      - id: grok-4.6
+        contextWindow: 500000
 ```
 
-…then `XAI_API_KEY` / `OLLAMA_API_KEY` / … supply the credential, and
+…then `XAI_API_KEY` (map `apiKey` or env) supplies the credential, and
 `xai:grok-4.6` resolves exactly as before. `anthropic` was the one provider
 with a genuinely different wire format (the native Messages API); it had no
 remaining callers and was dropped rather than ported. Reach Claude models
-through `copilot:` or an OpenAI-compatible gateway.
+through an OpenAI-compatible gateway.
 
-A bare model id (no `provider:` prefix) now resolves to `copilot` for
-`gpt-*`/`claude`/`luna`/`terra`/`sol`/`fable` ids and to **`generic`** for
-everything else. Previously `grok*` guessed `xai` and the catch-all guessed
-`lm-studio`.
+A bare model id (no `provider:` prefix) resolves to **`generic`**, which
+resolves its endpoint from the `providers` map / env chain.
 
 The former `mycloud` provider was **renamed into the generic openai-compatible
-client** — the `mycloud` name is now just a dynamic `endpoints` map key (in the
+client** — the `mycloud` name is now just a dynamic `providers` map key (in the
 psicom stack it routes to the mycloud AI gateway via the `{{model}}` preset
-path). The old GCE llama.cpp endpoint lives under a name like `local`:
+path). The old GCE endpoint lives under a name like `local`:
 
-Credentials are supplied through the process environment. With Tokenman:
+Credentials live in `~/.config/agl/config.yaml` (`providers.<id>.apiKey`,
+literal or `$ENV` interpolation), with `<PROVIDER>_API_KEY` / `<PROVIDER>_CA_FILE`
+environment variables as fallback:
 
 ```sh
-op run --env-file=<(tokenman script agl-copilot) -- bun src/agents/home.mjs 'hello'
+bun src/agents/home.mjs 'hello'
 ```
-
-Tokenman owns provider refresh and any required interactive login; AGL does not
-read `.env` or persist provider tokens.
 
 ## Decision loops — `agent.switch()`
 
@@ -271,7 +288,7 @@ const domain = {
 };
 
 const agent = await Agent.factory({
-  model: 'llama-server:default',        // System Two (generative) — optional here
+  model: 'local-server:default',        // System Two (generative) — optional here
   decision_model: 'systemone:default',  // System One (decision)
 });
 
@@ -352,10 +369,10 @@ answer. The trace is *evidence*; the verdict is re-derived from it.
 systemone → $SYSTEMONE_URL or http://127.0.0.1:1237
 ```
 
-Any other name works through the `endpoints` map. A chat-only server answers
+Any other name works through the `providers` map. A chat-only server answers
 `/v1/systemone` with `501`, which AGL reports as "this endpoint is not a
 decision model" rather than as a generic failure. A provider with no
-`decisions()` export (such as `copilot`) is refused at factory time.
+`decisions()` export is refused at factory time.
 
 ## Running
 

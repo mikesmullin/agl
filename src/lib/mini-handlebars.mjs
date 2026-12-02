@@ -1,38 +1,17 @@
-/**
- * Minimal Handlebars subset for AGL system_prompt templating.
- * Supported: {{path}}, {{#if}}/{{#unless}}/{{#each}}/{{#with}} (+ else / else if),
- * {{this}} ./ ../, @index @key @first @last, {{~ ~}} whitespace, \{{escape}}.
- * Not supported: comments, custom helpers, partials, subexpressions, hash
- * arguments, block parameters, raw blocks, HTML escaping.
- *
- *   compile("Hi {{name}}")({ name: "Ada" })  // => "Hi Ada"
- */
-
 const BUILTIN = { if: true, unless: true, each: true, with: true };
-
 export function compile(template) {
   const ast = parse(String(template ?? ''));
   return (locals) => render(ast, [frame(locals ?? {})]);
 }
-
-/**
- * Apply Handlebars substitution when locals is a plain object; otherwise
- * return the template unchanged (so existing {{...}} in prompts is preserved
- * unless the caller opts in).
- */
 export function applyLocals(template, locals) {
   if (locals == null || typeof locals !== 'object' || Array.isArray(locals)) {
     return template;
   }
   return compile(template != null ? String(template) : '')(locals);
 }
-
 function err(msg) {
   return new Error(`mini-handlebars: ${msg}`);
 }
-
-// --- tokenize ---------------------------------------------------------------
-
 function tokenize(src) {
   const tokens = [];
   let i = 0;
@@ -64,9 +43,7 @@ function tokenize(src) {
   flushText(n);
   return tokens;
 }
-
 function scanEscaped(src, i) {
-  // \{{...}} or \{{{...}}} → emit the mustache without the backslash.
   const j = i + 1;
   const triple = src[j + 2] === '{';
   const openLen = triple ? 3 : 2;
@@ -77,7 +54,6 @@ function scanEscaped(src, i) {
   const next = idx + closer.length;
   return { text: src.slice(j, next), next };
 }
-
 function scanMustache(src, i) {
   let j = i + 2;
   let triple = false;
@@ -137,7 +113,6 @@ function scanMustache(src, i) {
   tag.next = closeEnd;
   return tag;
 }
-
 function parseTagContent(content) {
   const s = String(content).trim();
   if (!s) throw err('empty mustache');
@@ -164,22 +139,14 @@ function parseTagContent(content) {
   }
   return { type: 'expr', path: s };
 }
-
 function splitHelper(rest) {
   const m = /^([A-Za-z_][\w-]*)(?:\s+([\s\S]+))?$/.exec(rest);
   if (!m) throw err(`invalid block helper: ${rest}`);
   return { helper: m[1], arg: m[2] != null ? m[2].trim() : '' };
 }
-
-// --- whitespace -------------------------------------------------------------
-
 function isBlockish(tok) {
   return tok != null && (tok.type === 'open' || tok.type === 'close' || tok.type === 'else');
 }
-
-// Standalone block tags eat their indent + trailing newline, matching Handlebars.
-// The tag must be the only non-whitespace on its line (other mustaches on the
-// same line disqualify it).
 function applyWhitespace(tokens) {
   for (let i = 0; i < tokens.length; i++) {
     if (isBlockish(tokens[i]) && standaloneLine(tokens, i)) {
@@ -194,7 +161,6 @@ function applyWhitespace(tokens) {
   }
   return tokens;
 }
-
 function lineLeftOk(tokens, i) {
   let j = i - 1;
   while (j >= 0) {
@@ -206,7 +172,6 @@ function lineLeftOk(tokens, i) {
   }
   return true;
 }
-
 function lineRightOk(tokens, i) {
   let j = i + 1;
   while (j < tokens.length) {
@@ -218,11 +183,9 @@ function lineRightOk(tokens, i) {
   }
   return true;
 }
-
 function standaloneLine(tokens, i) {
   return lineLeftOk(tokens, i) && lineRightOk(tokens, i);
 }
-
 function stripStandalone(prev, next) {
   if (prev?.type === 'text') {
     prev.value = prev.value.replace(/[ \t]*$/, '');
@@ -231,25 +194,19 @@ function stripStandalone(prev, next) {
     next.value = next.value.replace(/^[ \t]*\n?/, '');
   }
 }
-
 function stripWsRight(tok) {
   if (tok?.type !== 'text') return;
   tok.value = tok.value.replace(/\s+$/, '');
 }
-
 function stripWsLeft(tok) {
   if (tok?.type !== 'text') return;
   tok.value = tok.value.replace(/^\s+/, '');
 }
-
-// --- parse ------------------------------------------------------------------
-
 function parse(src) {
   const tokens = applyWhitespace(tokenize(src));
   let i = 0;
   const peek = () => tokens[i];
   const next = () => tokens[i++];
-
   const parseUntil = (closeName) => {
     const nodes = [];
     while (i < tokens.length) {
@@ -276,9 +233,6 @@ function parse(src) {
     if (closeName != null) throw err(`unclosed {{#${closeName}}}`);
     return nodes;
   };
-
-  // untilName: when set, this block is an {{else if}}/{{else unless}} nested
-  // inside another helper — wait for that helper's close, and do not consume it.
   const parseBlock = (open, untilName) => {
     const consumeClose = untilName == null;
     untilName = untilName ?? open.helper;
@@ -308,16 +262,11 @@ function parse(src) {
       inverse,
     };
   };
-
   return parseUntil(null);
 }
-
-// --- paths / lookup ---------------------------------------------------------
-
 function frame(value, data) {
   return { value, data: data || {} };
 }
-
 function parsePath(str) {
   const s = String(str ?? '').trim();
   const segs = [];
@@ -381,7 +330,6 @@ function parsePath(str) {
   }
   return { data, segs };
 }
-
 function literalArg(s) {
   if (s === 'true') return { ok: true, value: true };
   if (s === 'false') return { ok: true, value: false };
@@ -397,7 +345,6 @@ function literalArg(s) {
   }
   return { ok: false };
 }
-
 function resolveArg(arg, frames) {
   if (arg == null || arg === '') return undefined;
   const s = String(arg).trim();
@@ -405,13 +352,11 @@ function resolveArg(arg, frames) {
   if (lit.ok) return lit.value;
   return lookup(s, frames);
 }
-
 function getProp(obj, key) {
   if (obj == null) return undefined;
   if (typeof obj === 'function') return undefined;
   return obj[key];
 }
-
 function hasProp(obj, key) {
   if (obj == null) return false;
   const t = typeof obj;
@@ -423,7 +368,6 @@ function hasProp(obj, key) {
     return false;
   }
 }
-
 function lookupData(segs, frames) {
   let dataIdx = frames.length - 1;
   let i = 0;
@@ -443,7 +387,6 @@ function lookupData(segs, frames) {
   }
   return val;
 }
-
 function lookup(pathStr, frames) {
   const parsed = parsePath(pathStr);
   const segs = parsed.segs;
@@ -496,27 +439,21 @@ function lookup(pathStr, frames) {
   }
   return obj;
 }
-
 function stringify(v) {
   if (v == null || v === false) return '';
   if (typeof v === 'function') return stringify(v());
   return String(v);
 }
-
 function isFalsy(v) {
   if (v == null || v === false || v === '' || v === 0) return true;
   if (Array.isArray(v) && v.length === 0) return true;
   return false;
 }
-
 function isEmpty(v) {
   if (v === undefined || v === null || v === false || v === '') return true;
   if (Array.isArray(v) && v.length === 0) return true;
   return false;
 }
-
-// --- render -----------------------------------------------------------------
-
 function render(nodes, frames) {
   let out = '';
   for (const node of nodes) {
@@ -526,7 +463,6 @@ function render(nodes, frames) {
   }
   return out;
 }
-
 function renderBlock(node, frames) {
   switch (node.helper) {
     case 'if': {
@@ -552,7 +488,6 @@ function renderBlock(node, frames) {
       throw err(`unknown helper '${node.helper}'`);
   }
 }
-
 function renderEach(node, frames) {
   const v = resolveArg(node.arg, frames);
   if (Array.isArray(v)) {
