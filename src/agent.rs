@@ -10,7 +10,7 @@ use crate::provider::{
 };
 use crate::switch::{self, Answer, Domain, Ended, Mode, Outcome, SwitchError};
 
-pub const FALLBACK_DEFAULT_MODEL: &str = "llama-server:gemma-4-12b-qat";
+pub const FALLBACK_DEFAULT_MODEL: &str = "local-server:default";
 pub const FALLBACK_CONTEXT_WINDOW: u64 = 32_768;
 pub const DEFAULT_MAX_TOOLS: usize = 256;
 
@@ -18,7 +18,9 @@ pub const CANONICAL: [&str; 1] = ["generic"];
 
 pub fn alias_target(name: &str) -> Option<&'static str> {
     match name {
-        "llama-server" | "openai" | "systemone" | "meta" | "muse" => Some("generic"),
+        "local-server" | "llama-server" | "openai" | "systemone" | "meta" | "muse" => {
+            Some("generic")
+        }
         _ => None,
     }
 }
@@ -30,7 +32,7 @@ pub fn resolve_provider_id(name: &str) -> String {
 pub fn known_provider_ids() -> Vec<&'static str> {
     vec![
         "generic",
-        "llama-server",
+        "local-server",
         "openai",
         "systemone",
         "meta",
@@ -113,12 +115,17 @@ fn ferry_tool_images(messages: Vec<Message>) -> Vec<Message> {
 
 pub fn builtin_endpoint(provider: &str) -> Option<Builtin> {
     match provider {
-        "llama-server" => Some(Builtin {
+        "local-server" => Some(Builtin {
             base_url: Some(
-                config::read_env("LLAMA_SERVER_BASE_URL")
+                config::read_env("LOCAL_SERVER_BASE_URL")
+                    .or_else(|| config::read_env("LLAMA_SERVER_BASE_URL"))
                     .unwrap_or_else(|| "http://127.0.0.1:1234".into()),
             ),
-            api_key: Some(config::read_env("LLAMA_SERVER_API_KEY").unwrap_or_default()),
+            api_key: Some(
+                config::read_env("LOCAL_SERVER_API_KEY")
+                    .or_else(|| config::read_env("LLAMA_SERVER_API_KEY"))
+                    .unwrap_or_default(),
+            ),
             quirks: None,
         }),
         "systemone" => Some(Builtin {
@@ -164,7 +171,7 @@ fn env_stem(provider: &str) -> String {
 
 pub fn normalize_gateway_provider(name: &str) -> String {
     match name {
-        "github" | "github-copilot" => "copilot".to_string(),
+        "llama-server" => "local-server".to_string(),
         "muse" => "meta".to_string(),
         other => other.to_string(),
     }
@@ -177,16 +184,7 @@ pub fn split_provider_model(spec: &str) -> (String, String) {
             return (s[..idx].to_string(), s[idx + 1..].to_string());
         }
     }
-    let m = s.to_lowercase();
-    let provider = if ["gpt-", "claude", "luna", "terra", "sol", "fable"]
-        .iter()
-        .any(|k| m.contains(k))
-    {
-        "copilot"
-    } else {
-        "generic"
-    };
-    (provider.to_string(), s.to_string())
+    ("generic".to_string(), s.to_string())
 }
 
 pub fn resolve_default_model() -> String {
@@ -212,24 +210,100 @@ fn pick_window(group: &BTreeMap<String, Yaml>, key: &str) -> Option<u64> {
     }
 }
 
+pub fn resolve_model_entry<'a>(
+    entry: &'a config::ProviderEntry,
+    want: &str,
+) -> Option<&'a config::ModelEntry> {
+    let want = want.trim();
+    if want.is_empty() {
+        return None;
+    }
+    for m in &entry.models {
+        if m.id == want {
+            return Some(m);
+        }
+    }
+    for m in &entry.models {
+        if m.id.to_lowercase() == want.to_lowercase() {
+            return Some(m);
+        }
+    }
+    for m in &entry.models {
+        if m.id.starts_with(&format!("{want}/")) {
+            return Some(m);
+        }
+    }
+    for m in &entry.models {
+        let tail = m.id.rsplit('/').next().unwrap_or(&m.id);
+        if tail == want {
+            return Some(m);
+        }
+    }
+    None
+}
+
+fn merge_compat(base: Option<&Value>, over: Option<&Value>) -> Option<Value> {
+    match (base, over) {
+        (None, None) => None,
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (Some(b), Some(o)) => {
+            let (Some(b), Some(o)) = (b.as_object(), o.as_object()) else {
+                return Some(o.clone());
+            };
+            let mut out = b.clone();
+            for (k, v) in o {
+                match (out.get(k), v.as_object()) {
+                    (Some(Value::Object(_)), Some(_)) => {
+                        let merged = merge_compat(out.get(k), Some(v));
+                        if let Some(m) = merged {
+                            out.insert(k.clone(), m);
+                        }
+                    }
+                    _ => {
+                        out.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            Some(Value::Object(out))
+        }
+    }
+}
+
+fn provider_names(provider: &str) -> Vec<&str> {
+    let mut names = vec![provider];
+    match provider {
+        "llama-server" => names.push("local-server"),
+        "meta" => names.push("muse"),
+        "muse" => names.push("meta"),
+        _ => {}
+    }
+    names
+}
+
 pub fn resolve_context_window(spec: &str) -> u64 {
-    let (provider, model) = split_provider_model(spec);
+    let (raw_provider, model) = split_provider_model(spec);
+    let provider = normalize_gateway_provider(&raw_provider);
     let cfg = config::read_user_config();
+    if let Some(entry) = config::read_user_providers().get(&provider) {
+        if let Some(m) = resolve_model_entry(entry, &model) {
+            if let Some(n) = m.context_window {
+                return n;
+            }
+        }
+        if let Some(d) = entry.models.iter().find(|m| m.id == "default") {
+            if let Some(n) = d.context_window {
+                return n;
+            }
+        }
+        return FALLBACK_CONTEXT_WINDOW;
+    }
     let Some(windows) = cfg.get("context_windows").and_then(|w| w.as_map()) else {
         return FALLBACK_CONTEXT_WINDOW;
     };
-
     let mut groups: Vec<&BTreeMap<String, Yaml>> = Vec::new();
-    if let Some(g) = windows.get(&provider).and_then(|g| g.as_map()) {
-        groups.push(g);
-    }
-    let alias = match provider.as_str() {
-        "meta" => Some("muse"),
-        "muse" => Some("meta"),
-        _ => None,
-    };
-    if let Some(a) = alias {
-        if let Some(g) = windows.get(a).and_then(|g| g.as_map()) {
+    for name in provider_names(&provider) {
+        if let Some(g) = windows.get(name).and_then(|g| g.as_map()) {
             if !groups.iter().any(|existing| std::ptr::eq(*existing, g)) {
                 groups.push(g);
             }
@@ -238,7 +312,6 @@ pub fn resolve_context_window(spec: &str) -> u64 {
     if groups.is_empty() {
         return FALLBACK_CONTEXT_WINDOW;
     }
-
     for g in &groups {
         if let Some(n) = pick_window(g, &model) {
             return n;
@@ -269,9 +342,6 @@ pub fn resolve_context_window(spec: &str) -> u64 {
 pub fn resolve_concurrency(spec: &str) -> usize {
     let (provider, model) = split_provider_model(spec);
     let cfg = config::read_user_config();
-    let Some(group) = cfg.get("concurrency").and_then(|w| w.as_map()) else {
-        return 1;
-    };
     let pick = |g: &BTreeMap<String, Yaml>, key: &str| -> Option<usize> {
         let n = g.get(key)?.as_i64()?;
         if n > 0 {
@@ -281,18 +351,30 @@ pub fn resolve_concurrency(spec: &str) -> usize {
         }
     };
     let mut groups: Vec<&BTreeMap<String, Yaml>> = Vec::new();
-    if let Some(g) = group.get(&provider).and_then(|g| g.as_map()) {
-        groups.push(g);
+    if let Some(providers) = cfg.get("providers").and_then(|p| p.as_map()) {
+        for name in provider_names(&provider) {
+            let conc = providers
+                .get(name)
+                .and_then(|e| e.as_map())
+                .and_then(|e| e.get("concurrency"));
+            if let Some(n) = conc.and_then(|c| c.as_i64()) {
+                if n > 0 {
+                    return n as usize;
+                }
+            }
+            if let Some(g) = conc.and_then(|c| c.as_map()) {
+                if !groups.iter().any(|existing| std::ptr::eq(*existing, g)) {
+                    groups.push(g);
+                }
+            }
+        }
     }
-    let alias = match provider.as_str() {
-        "meta" => Some("muse"),
-        "muse" => Some("meta"),
-        _ => None,
-    };
-    if let Some(a) = alias {
-        if let Some(g) = group.get(a).and_then(|g| g.as_map()) {
-            if !groups.iter().any(|existing| std::ptr::eq(*existing, g)) {
-                groups.push(g);
+    if let Some(group) = cfg.get("concurrency").and_then(|w| w.as_map()) {
+        for name in provider_names(&provider) {
+            if let Some(g) = group.get(name).and_then(|g| g.as_map()) {
+                if !groups.iter().any(|existing| std::ptr::eq(*existing, g)) {
+                    groups.push(g);
+                }
             }
         }
     }
@@ -324,6 +406,37 @@ pub fn resolve_concurrency(spec: &str) -> usize {
         }
     }
     1
+}
+
+pub fn list_models() -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut add = |spec: String| {
+        if !spec.is_empty() && seen.insert(spec.clone()) {
+            out.push(spec);
+        }
+    };
+    for (raw_provider, entry) in config::read_user_providers() {
+        let provider = normalize_gateway_provider(&raw_provider);
+        for m in &entry.models {
+            add(format!("{provider}:{}", m.id));
+        }
+    }
+    if let Some(windows) = config::read_user_config()
+        .get("context_windows")
+        .and_then(|w| w.as_map())
+    {
+        for (raw_provider, models) in windows {
+            let provider = normalize_gateway_provider(raw_provider);
+            let Some(models) = models.as_map() else {
+                continue;
+            };
+            for id in models.keys() {
+                add(format!("{provider}:{id}"));
+            }
+        }
+    }
+    out
 }
 
 #[derive(Debug)]
@@ -470,6 +583,9 @@ pub struct Agent {
     pub bound_spec: String,
     pub client: Generic,
     pub endpoint_quirks: Option<Quirks>,
+    pub api: String,
+    pub compat: Option<Value>,
+    pub upstream_model: String,
     pub system_prompt: Option<String>,
     pub context_window_size: u64,
     pub tool_choice: Option<Value>,
@@ -489,6 +605,7 @@ pub struct Agent {
     pub decision_provider: Option<String>,
     pub decision_model: Option<String>,
     pub decision_spec: Option<String>,
+    pub decision_upstream: Option<String>,
     decision_client: Option<Generic>,
 }
 
@@ -508,7 +625,67 @@ impl std::fmt::Debug for Agent {
     }
 }
 
-fn endpoint_for(provider: &str, model: &str) -> (Endpoint, Option<Quirks>) {
+pub struct ResolvedEndpoint {
+    pub endpoint: Endpoint,
+    pub quirks: Option<Quirks>,
+    pub api: String,
+    pub compat: Option<Value>,
+    pub upstream_model: String,
+}
+
+fn resolve_endpoint(provider: &str, model: &str) -> Result<ResolvedEndpoint, AgentError> {
+    if let Some(entry) = config::read_user_providers().get(provider) {
+        let resolved = resolve_model_entry(entry, model);
+        let Some(found) = resolved else {
+            let mut available: Vec<String> =
+                entry.models.iter().map(|m| m.id.clone()).collect();
+            if available.is_empty() {
+                available.push("(none)".to_string());
+            }
+            return Err(AgentError::UnknownProvider(format!(
+                "Unknown model \"{model}\" for provider \"{provider}\". Available: {} — add it to the \n                 `providers` map in {}.",
+                available.join(", "),
+                config::user_config_path().display()
+            )));
+        };
+        let url = found
+            .base_url
+            .clone()
+            .or_else(|| entry.base_url.clone())
+            .unwrap_or_default();
+        let compat = merge_compat(entry.compat.as_ref(), found.compat.as_ref());
+        let pq = Quirks {
+            tool_choice: entry.tool_choice.clone(),
+            stream: entry.stream,
+            decisions: entry.decisions,
+            tool_images: entry.tool_images,
+        };
+        let quirks = if pq == Quirks::default() {
+            None
+        } else {
+            Some(pq)
+        };
+        let api = found
+            .api
+            .clone()
+            .or_else(|| entry.api.clone())
+            .unwrap_or_else(|| "openai-completions".to_string());
+        return Ok(ResolvedEndpoint {
+            endpoint: Endpoint {
+                base_url: apply_locals(&url, Some(&json!({ "model": model })))
+                    .trim()
+                    .to_string(),
+                api_key: entry.api_key.clone().filter(|k| !k.is_empty()),
+                ca_file: entry.ca_file.clone(),
+                api: Some(api.clone()),
+                compat: compat.clone(),
+            },
+            quirks,
+            api,
+            compat,
+            upstream_model: found.id.clone(),
+        });
+    }
     let eps = config::read_user_endpoints();
     if let Some(ep) = eps.get(provider) {
         let stem = env_stem(provider);
@@ -523,26 +700,42 @@ fn endpoint_for(provider: &str, model: &str) -> (Endpoint, Option<Quirks>) {
             .or_else(|| config::read_env(&format!("{stem}_CA_FILE")));
         let quirks = Quirks::from_entry(ep)
             .or_else(|| builtin_endpoint(provider).and_then(|b| b.quirks));
-        return (
-            Endpoint {
+        return Ok(ResolvedEndpoint {
+            endpoint: Endpoint {
                 base_url: url.trim().to_string(),
                 api_key,
                 ca_file,
+                api: None,
+                compat: None,
             },
             quirks,
-        );
+            api: "openai-completions".to_string(),
+            compat: None,
+            upstream_model: model.to_string(),
+        });
     }
     if let Some(b) = builtin_endpoint(provider) {
-        return (
-            Endpoint {
+        return Ok(ResolvedEndpoint {
+            endpoint: Endpoint {
                 base_url: b.base_url.unwrap_or_default(),
                 api_key: b.api_key,
                 ca_file: None,
+                api: None,
+                compat: None,
             },
-            b.quirks,
-        );
+            quirks: b.quirks,
+            api: "openai-completions".to_string(),
+            compat: None,
+            upstream_model: model.to_string(),
+        });
     }
-    (Endpoint::default(), None)
+    Ok(ResolvedEndpoint {
+        endpoint: Endpoint::default(),
+        quirks: None,
+        api: "openai-completions".to_string(),
+        compat: None,
+        upstream_model: model.to_string(),
+    })
 }
 
 impl Agent {
@@ -561,30 +754,37 @@ impl Agent {
         let provider = normalize_gateway_provider(&raw_provider);
 
         let proxy = crate::provider::normalize_proxy(opts.proxy.as_deref());
-        let (endpoint, quirks, model, bound_spec) = if !proxy.is_empty() {
+        let (endpoint, quirks, api, compat, upstream, model, bound_spec) = if !proxy.is_empty() {
             (
                 Endpoint {
                     base_url: opts.base_url.clone().unwrap_or(proxy),
                     api_key: opts.api_key.clone(),
                     ca_file: opts.ca_file.clone(),
+                    api: None,
+                    compat: None,
                 },
                 None,
+                "openai-completions".to_string(),
+                None,
+                spec.clone(),
                 spec.clone(),
                 spec.clone(),
             )
         } else {
             let canonical = resolve_provider_id(&provider);
             if !CANONICAL.contains(&canonical.as_str())
+                && !config::read_user_providers().contains_key(&provider)
                 && !config::read_user_endpoints().contains_key(&provider)
             {
                 return Err(AgentError::UnknownProvider(format!(
                     "Unknown AI provider: {provider}. Known: {} — or add it to the \
-                     `endpoints` map in {}.",
+                     `providers` map in {}.",
                     known_provider_ids().join(", "),
                     config::user_config_path().display()
                 )));
             }
-            let (mut ep, q) = endpoint_for(&provider, &model);
+            let r = resolve_endpoint(&provider, &model)?;
+            let mut ep = r.endpoint;
             if let Some(b) = &opts.base_url {
                 ep.base_url = b.clone();
             }
@@ -595,7 +795,7 @@ impl Agent {
                 ep.ca_file = opts.ca_file.clone();
             }
             let bs = queue_spec(&spec);
-            (ep, q, model, bs)
+            (ep, r.quirks, r.api, r.compat, r.upstream_model, model, bs)
         };
 
         let client = Generic::new(endpoint)?;
@@ -612,6 +812,9 @@ impl Agent {
             slot: opts.slot,
             client,
             endpoint_quirks: quirks,
+            api,
+            compat,
+            upstream_model: upstream,
             system_prompt,
             tool_choice: opts.tool_choice,
             max_tokens: opts.max_tokens,
@@ -631,6 +834,7 @@ impl Agent {
             decision_provider: None,
             decision_model: None,
             decision_spec: None,
+            decision_upstream: None,
             decision_client: None,
         };
 
@@ -653,28 +857,30 @@ impl Agent {
         let model = resolved[idx + 1..].to_string();
 
         let canonical = resolve_provider_id(&provider);
-        let in_map = config::read_user_endpoints().contains_key(&provider);
+        let in_map = config::read_user_providers().contains_key(&provider)
+            || config::read_user_endpoints().contains_key(&provider);
         if !CANONICAL.contains(&canonical.as_str()) && !in_map {
             return Err(AgentError::UnknownProvider(format!(
                 "Unknown decision provider: {provider}. Known: {} — or add it to the \
-                 `endpoints` map in {}.",
+                 `providers` map in {}.",
                 known_provider_ids().join(", "),
                 config::user_config_path().display()
             )));
         }
 
-        let (endpoint, _quirks) = endpoint_for(&provider, &model);
-        if endpoint.base_url.trim().is_empty() {
+        let r = resolve_endpoint(&provider, &model)?;
+        if r.endpoint.base_url.trim().is_empty() {
             return Err(AgentError::NoDecisionModel(format!(
                 "No endpoint for decision provider \"{provider}\" — add it to the `endpoints` \
                  map in {} (e.g. `systemone: http://127.0.0.1:1237`) or set SYSTEMONE_URL.",
                 config::user_config_path().display()
             )));
         }
-        self.decision_client = Some(Generic::new(endpoint)?);
+        self.decision_client = Some(Generic::new(r.endpoint)?);
         self.decision_spec = Some(format!("{provider}:{model}"));
         self.decision_provider = Some(provider);
         self.decision_model = Some(model);
+        self.decision_upstream = Some(r.upstream_model);
         Ok(())
     }
 
@@ -737,7 +943,7 @@ impl Agent {
             }
         }
         InferenceRequest {
-            model: self.model.clone(),
+            model: self.upstream_model.clone(),
             messages,
             tools: if has_tools {
                 Some(self.render_tools())
@@ -1051,7 +1257,11 @@ impl Agent {
                     .into(),
             )
         })?;
-        let model = self.decision_model.clone().unwrap_or_default();
+        let model = self
+            .decision_upstream
+            .clone()
+            .or_else(|| self.decision_model.clone())
+            .unwrap_or_default();
         let mut decider = SystemOneDecider::new(client, model, handle);
         Ok(switch::run_switch(
             domain,
@@ -1087,7 +1297,11 @@ impl Agent {
         let client = self.decision_client.clone().ok_or_else(|| {
             AgentError::NoDecisionModel("agent.fork() needs a decision model".into())
         })?;
-        let model = self.decision_model.clone().unwrap_or_default();
+        let model = self
+            .decision_upstream
+            .clone()
+            .or_else(|| self.decision_model.clone())
+            .unwrap_or_default();
         let rows = switch::parse_trace(trace_jsonl)?;
         let mut decider = SystemOneDecider::new(client, model, handle);
         Ok(switch::run_switch(

@@ -120,7 +120,7 @@ impl Domain for Triage {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let agent = Agent::factory(Factory {
-        model: Some("llama-server:default".into()),
+        model: Some("local-server:default".into()),
         decision_model: Some("systemone:default".into()),
         ..Default::default()
     })?;
@@ -143,7 +143,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let h = handle.clone();
         move || {
             let a = Agent::factory(Factory {
-                model: Some("llama-server:default".into()),
+                model: Some("local-server:default".into()),
                 decision_model: Some("systemone:default".into()),
                 ..Default::default()
             })?;

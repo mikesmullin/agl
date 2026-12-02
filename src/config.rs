@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
 
+use serde_json::Value;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Yaml {
     Str(String),
@@ -9,6 +11,7 @@ pub enum Yaml {
     Bool(bool),
     Null,
     Map(BTreeMap<String, Yaml>),
+    List(Vec<Yaml>),
 }
 
 impl Yaml {
@@ -40,6 +43,13 @@ impl Yaml {
         }
     }
 
+    pub fn as_list(&self) -> Option<&Vec<Yaml>> {
+        match self {
+            Yaml::List(v) => Some(v),
+            _ => None,
+        }
+    }
+
     pub fn get(&self, key: &str) -> Option<&Yaml> {
         self.as_map().and_then(|m| m.get(key))
     }
@@ -49,112 +59,50 @@ impl Yaml {
             Yaml::Str(s) => Some(s.clone()),
             Yaml::Int(n) => Some(n.to_string()),
             Yaml::Bool(b) => Some(b.to_string()),
-            Yaml::Null | Yaml::Map(_) => None,
+            Yaml::Null | Yaml::Map(_) | Yaml::List(_) => None,
         }
     }
 }
 
-fn strip_inline_comment(line: &str) -> &str {
-    let bytes = line.as_bytes();
-    let mut in_quote: Option<u8> = None;
-    for (i, &c) in bytes.iter().enumerate() {
-        if let Some(q) = in_quote {
-            if c == q && (i == 0 || bytes[i - 1] != b'\\') {
-                in_quote = None;
+fn from_yaml_value(v: serde_yaml::Value) -> Yaml {
+    match v {
+        serde_yaml::Value::Null => Yaml::Null,
+        serde_yaml::Value::Bool(b) => Yaml::Bool(b),
+        serde_yaml::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                Yaml::Int(i)
+            } else {
+                Yaml::Str(n.to_string())
             }
-            continue;
         }
-        if c == b'"' || c == b'\'' {
-            in_quote = Some(c);
-            continue;
+        serde_yaml::Value::String(s) => Yaml::Str(s),
+        serde_yaml::Value::Sequence(items) => {
+            Yaml::List(items.into_iter().map(from_yaml_value).collect())
         }
-        if c == b'#' && (i == 0 || bytes[i - 1] == b' ' || bytes[i - 1] == b'\t') {
-            return &line[..i];
+        serde_yaml::Value::Mapping(map) => {
+            let mut out = BTreeMap::new();
+            for (k, v) in map {
+                let key = match &k {
+                    serde_yaml::Value::String(s) => s.clone(),
+                    serde_yaml::Value::Number(n) => n.to_string(),
+                    serde_yaml::Value::Bool(b) => b.to_string(),
+                    _ => continue,
+                };
+                out.insert(key, from_yaml_value(v));
+            }
+            Yaml::Map(out)
         }
+        _ => Yaml::Null,
     }
-    line
-}
-
-fn unquote(s: &str) -> &str {
-    let b = s.as_bytes();
-    if b.len() >= 2
-        && ((b[0] == b'"' && b[b.len() - 1] == b'"') || (b[0] == b'\'' && b[b.len() - 1] == b'\''))
-    {
-        return &s[1..s.len() - 1];
-    }
-    s
-}
-
-fn coerce_scalar(raw: &str) -> Yaml {
-    let s = unquote(raw);
-    match s {
-        "true" => return Yaml::Bool(true),
-        "false" => return Yaml::Bool(false),
-        "null" | "~" => return Yaml::Null,
-        _ => {}
-    }
-    let digits = s.strip_prefix('-').unwrap_or(s);
-    if !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit()) {
-        if let Ok(n) = s.parse::<i64>() {
-            return Yaml::Int(n);
-        }
-    }
-    Yaml::Str(s.to_string())
 }
 
 pub fn parse_yaml(text: &str) -> Yaml {
-    let mut root: BTreeMap<String, Yaml> = BTreeMap::new();
-    let mut stack: Vec<(i64, Vec<String>)> = vec![(-1, Vec::new())];
-
-    for raw_line in text.split('\n') {
-        let stripped = strip_inline_comment(raw_line);
-        if stripped.trim().is_empty() {
-            continue;
-        }
-        let indent = (stripped.len() - stripped.trim_start().len()) as i64;
-        let trimmed = stripped.trim();
-        let Some(colon) = trimmed.find(':') else {
-            continue;
-        };
-        let key = unquote(trimmed[..colon].trim()).to_string();
-        if key.is_empty() {
-            continue;
-        }
-        let rest = trimmed[colon + 1..].trim();
-
-        while stack.len() > 1 && indent <= stack[stack.len() - 1].0 {
-            stack.pop();
-        }
-        let parent_path = stack[stack.len() - 1].1.clone();
-
-        if rest.is_empty() {
-            insert_at(&mut root, &parent_path, &key, Yaml::Map(BTreeMap::new()));
-            let mut child_path = parent_path;
-            child_path.push(key);
-            stack.push((indent, child_path));
-        } else {
-            insert_at(&mut root, &parent_path, &key, coerce_scalar(rest));
-        }
+    match serde_yaml::from_str::<serde_yaml::Value>(text) {
+        Ok(v) => from_yaml_value(v),
+        Err(_) => Yaml::Map(BTreeMap::new()),
     }
-    Yaml::Map(root)
 }
 
-fn insert_at(root: &mut BTreeMap<String, Yaml>, path: &[String], key: &str, value: Yaml) {
-    let mut cursor = root;
-    for seg in path {
-        let entry = cursor
-            .entry(seg.clone())
-            .or_insert_with(|| Yaml::Map(BTreeMap::new()));
-        if !matches!(entry, Yaml::Map(_)) {
-            *entry = Yaml::Map(BTreeMap::new());
-        }
-        cursor = match entry {
-            Yaml::Map(m) => m,
-            _ => unreachable!("just normalized to a map"),
-        };
-    }
-    cursor.insert(key.to_string(), value);
-}
 
 pub fn user_config_path() -> PathBuf {
     if let Ok(p) = env::var("AGL_CONFIG_PATH") {
@@ -241,4 +189,145 @@ pub fn read_env(name: &str) -> Option<String> {
         Ok(v) if !v.is_empty() => Some(v),
         _ => None,
     }
+}
+
+pub fn to_json(v: &Yaml) -> Value {
+    match v {
+        Yaml::Null => Value::Null,
+        Yaml::Bool(b) => Value::Bool(*b),
+        Yaml::Int(n) => Value::from(*n),
+        Yaml::Str(s) => Value::String(s.clone()),
+        Yaml::List(items) => Value::Array(items.iter().map(to_json).collect()),
+        Yaml::Map(m) => {
+            let mut out = serde_json::Map::new();
+            for (k, v) in m {
+                out.insert(k.clone(), to_json(v));
+            }
+            Value::Object(out)
+        }
+    }
+}
+
+fn resolve_api_key(v: Option<&Yaml>) -> Option<String> {
+    let s = v.and_then(|v| v.to_scalar_string())?;
+    let s = s.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some(name) = s.strip_prefix('$') {
+        return read_env(name);
+    }
+    Some(s.to_string())
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ModelEntry {
+    pub id: String,
+    pub context_window: Option<u64>,
+    pub api: Option<String>,
+    pub base_url: Option<String>,
+    pub compat: Option<Value>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ProviderEntry {
+    pub name: String,
+    pub base_url: Option<String>,
+    pub api: Option<String>,
+    pub api_key: Option<String>,
+    pub ca_file: Option<String>,
+    pub compat: Option<Value>,
+    pub tool_choice: Option<String>,
+    pub stream: Option<bool>,
+    pub decisions: Option<bool>,
+    pub tool_images: Option<bool>,
+    pub models: Vec<ModelEntry>,
+}
+
+fn entry_quirks(m: &BTreeMap<String, Yaml>) -> (Option<String>, Option<bool>, Option<bool>, Option<bool>) {
+    let q = m.get("quirks").and_then(|q| q.as_map());
+    let get_str = |key: &str| {
+        m.get(key)
+            .and_then(|v| v.to_scalar_string())
+            .or_else(|| q.and_then(|q| q.get(key)).and_then(|v| v.to_scalar_string()))
+    };
+    let get_bool = |key: &str| {
+        m.get(key)
+            .and_then(|v| v.as_bool())
+            .or_else(|| q.and_then(|q| q.get(key)).and_then(|v| v.as_bool()))
+    };
+    (
+        get_str("tool_choice"),
+        get_bool("stream"),
+        get_bool("decisions"),
+        get_bool("tool_images"),
+    )
+}
+
+pub fn read_user_providers() -> BTreeMap<String, ProviderEntry> {
+    let cfg = read_user_config();
+    let mut out = BTreeMap::new();
+    let Some(map) = cfg.get("providers").and_then(|p| p.as_map()) else {
+        return out;
+    };
+    for (name, v) in map {
+        let Yaml::Map(m) = v else { continue };
+        let (tool_choice, stream, decisions, tool_images) = entry_quirks(m);
+        let mut models = Vec::new();
+        if let Some(list) = m.get("models").and_then(|v| v.as_list()) {
+            for item in list {
+                let Yaml::Map(im) = item else { continue };
+                let Some(id) = im.get("id").and_then(|v| v.to_scalar_string()) else {
+                    continue;
+                };
+                let id = id.trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                models.push(ModelEntry {
+                    id,
+                    context_window: im
+                        .get("contextWindow")
+                        .or_else(|| im.get("context_window"))
+                        .and_then(|v| v.as_i64())
+                        .filter(|n| *n > 0)
+                        .map(|n| n as u64),
+                    api: im.get("api").and_then(|v| v.to_scalar_string()),
+                    base_url: im
+                        .get("baseUrl")
+                        .or_else(|| im.get("base_url"))
+                        .and_then(|v| v.to_scalar_string()),
+                    compat: im.get("compat").map(to_json),
+                });
+            }
+        }
+        out.insert(
+            name.clone(),
+            ProviderEntry {
+                name: m
+                    .get("name")
+                    .and_then(|v| v.to_scalar_string())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| name.clone()),
+                base_url: m
+                    .get("baseUrl")
+                    .or_else(|| m.get("base_url"))
+                    .and_then(|v| v.to_scalar_string()),
+                api: m.get("api").and_then(|v| v.to_scalar_string()),
+                api_key: resolve_api_key(m.get("apiKey").or_else(|| m.get("api_key"))),
+                ca_file: m
+                    .get("ca_file")
+                    .or_else(|| m.get("caFile"))
+                    .and_then(|v| v.to_scalar_string()),
+                compat: m.get("compat").map(to_json),
+                tool_choice,
+                stream,
+                decisions,
+                tool_images,
+                models,
+            },
+        );
+    }
+    out
 }

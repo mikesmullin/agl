@@ -6,7 +6,7 @@ async fn ask(a: &Agent, q: &str) -> String {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = std::env::var("AGL_MODEL").unwrap_or_else(|_| "llama-server:default".into());
+    let model = std::env::var("AGL_MODEL").unwrap_or_else(|_| "local-server:default".into());
 
     let keeper = Agent::factory(Factory {
         model: Some(model.clone()),

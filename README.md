@@ -31,7 +31,7 @@ your code transitions, and the run ends when there are no questions left.
 use agl::agent::{Agent, Factory};
 
 let agent = Agent::factory(Factory {
-    model: Some("llama-server:default".into()),       // System Two
+    model: Some("local-server:default".into()),       // System Two
     decision_model: Some("systemone:default".into()), // System One
     ..Default::default()
 })?;

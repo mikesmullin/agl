@@ -50,12 +50,15 @@ pub struct Endpoint {
     pub base_url: String,
     pub api_key: Option<String>,
     pub ca_file: Option<String>,
+    pub api: Option<String>,
+    pub compat: Option<Value>,
 }
 
 #[derive(Debug)]
 pub enum ProviderError {
     MissingBaseUrl(String),
     MissingApiKey(String),
+    UnsupportedApi(String),
     NotADecisionModel(String),
     Http { status: u16, message: String },
     Transport(String),
@@ -67,6 +70,7 @@ impl std::fmt::Display for ProviderError {
         match self {
             ProviderError::MissingBaseUrl(m) => write!(f, "{m}"),
             ProviderError::MissingApiKey(m) => write!(f, "{m}"),
+            ProviderError::UnsupportedApi(m) => write!(f, "{m}"),
             ProviderError::NotADecisionModel(m) => write!(f, "{m}"),
             ProviderError::Http { status, message } => {
                 write!(f, "generic (openai-compatible) request error: {status} {message}")
@@ -188,11 +192,20 @@ pub struct Generic {
 
 impl Generic {
     pub fn new(endpoint: Endpoint) -> Result<Self, ProviderError> {
+        let api = endpoint
+            .api
+            .clone()
+            .unwrap_or_else(|| "openai-completions".to_string());
+        if api != "openai-completions" {
+            return Err(ProviderError::UnsupportedApi(format!(
+                "generic: unsupported api \"{api}\" — only \"openai-completions\" is implemented."
+            )));
+        }
         let base = normalize_base(&endpoint.base_url);
         if base.is_empty() {
             return Err(ProviderError::MissingBaseUrl(
-                "No endpoint for the openai-compatible provider — set the `endpoints` map in \
-                 ~/.config/agl/config.yaml or export MYCLOUD_BASE_URL / LLAMA_SERVER_BASE_URL / \
+                "No endpoint for the openai-compatible provider — set the `providers` map in \
+                 ~/.config/agl/config.yaml or export MYCLOUD_BASE_URL / LOCAL_SERVER_BASE_URL / \
                  OPENAI_BASE_URL."
                     .into(),
             ));
@@ -277,6 +290,25 @@ impl Generic {
         }
     }
 
+    fn apply_compat(&self, body: &mut Map<String, Value>) {
+        let Some(compat) = self.endpoint.compat.as_ref().and_then(|c| c.as_object())
+        else {
+            return;
+        };
+        if let Some(routing) = compat.get("openRouterRouting") {
+            if routing.is_object() {
+                body.insert("provider".into(), routing.clone());
+            }
+        }
+        if let Some(Value::Object(extra)) = compat.get("extraBody") {
+            for (k, v) in extra {
+                if !body.contains_key(k) {
+                    body.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+
     fn build_body(&self, req: &InferenceRequest, stream: bool) -> Value {
         let mut body = Map::new();
         body.insert("model".into(), json!(req.model));
@@ -303,6 +335,7 @@ impl Generic {
                 body.insert("reasoning_effort".into(), json!(e));
             }
         }
+        self.apply_compat(&mut body);
         if stream {
             body.insert(
                 "stream_options".into(),
@@ -322,7 +355,7 @@ impl Generic {
             .map_err(|e| {
                 ProviderError::Transport(format!(
                     "Unable to connect to the openai-compatible endpoint at {}/v1/chat/completions: {e}. \
-                     Check the `endpoints` map in ~/.config/agl/config.yaml.",
+                     Check the `providers` map in ~/.config/agl/config.yaml.",
                     self.endpoint.base_url
                 ))
             })?;
@@ -349,7 +382,7 @@ impl Generic {
             .map_err(|e| {
                 ProviderError::Transport(format!(
                     "Unable to connect to the openai-compatible endpoint at {}/v1/chat/completions: {e}. \
-                     Check the `endpoints` map in ~/.config/agl/config.yaml.",
+                     Check the `providers` map in ~/.config/agl/config.yaml.",
                     self.endpoint.base_url
                 ))
             })?;
@@ -372,32 +405,6 @@ impl Generic {
             asm.handle_line(&tail, on_delta);
         }
         Ok(asm.finish())
-    }
-
-    pub async fn models(&self) -> Result<Value, ProviderError> {
-        let mut req = self
-            .client
-            .get(format!("{}/v1/models", self.endpoint.base_url))
-            .timeout(Duration::from_millis(
-                crate::config::read_env("AGL_LIST_MODELS_TIMEOUT_MS")
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(4000),
-            ));
-        if let Some(k) = self.endpoint.api_key.as_deref() {
-            if !k.is_empty() {
-                req = req.bearer_auth(k);
-            }
-        }
-        let resp = req
-            .send()
-            .await
-            .map_err(|e| ProviderError::Transport(format!("listing models: {e}")))?;
-        if !resp.status().is_success() {
-            return Err(Self::error_for(resp).await);
-        }
-        resp.json()
-            .await
-            .map_err(|e| ProviderError::Decode(format!("decoding models: {e}")))
     }
 
     pub async fn embeddings(&self, model: &str, input: &Value) -> Result<Value, ProviderError> {

@@ -10,6 +10,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         base_url: base,
         api_key: None,
         ca_file: None,
+        api: None,
+        compat: None,
     })?;
 
     let req = InferenceRequest {
