@@ -494,7 +494,7 @@ pub enum TurnEvent<'a> {
     },
 }
 
-pub type ToolHandler = Box<dyn Fn(&Value) -> Result<String, String> + Send + Sync>;
+pub type ToolHandler = std::sync::Arc<dyn Fn(&Value) -> Result<String, String> + Send + Sync>;
 
 pub struct Tool {
     pub spec: ToolSpec,
@@ -598,6 +598,7 @@ pub struct Agent {
     pub retain_history: bool,
     pub parallel_tools: bool,
     pub message_filter: Option<std::sync::Arc<dyn Fn(Message) -> Message + Send + Sync>>,
+    pub tool_list_filter: Option<std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>>,
     context_window: std::sync::Mutex<Vec<ContextRow>>,
     pub last_usage: std::sync::Mutex<Option<crate::provider::TokenUsage>>,
     slot: Option<std::sync::Arc<crate::queue::Permit>>,
@@ -829,6 +830,7 @@ impl Agent {
             retain_history: opts.retain_history.unwrap_or(false),
             parallel_tools: opts.parallel_tools.unwrap_or(false),
             message_filter: opts.message_filter,
+            tool_list_filter: None,
             context_window: std::sync::Mutex::new(Vec::new()),
             last_usage: std::sync::Mutex::new(None),
             decision_provider: None,
@@ -917,7 +919,7 @@ impl Agent {
                     properties,
                     required,
                 },
-                handler: Box::new(handler),
+                handler: std::sync::Arc::new(handler),
             },
         );
         Ok(())
@@ -993,11 +995,24 @@ impl Agent {
         };
         match self.tools.get(&call.function.name) {
             Some(t) => (t.handler)(&args).unwrap_or_else(|e| format!("error: {e}")),
-            None => format!(
-                "error: unknown tool \"{}\". Known: {}",
-                call.function.name,
-                self.tools.keys().cloned().collect::<Vec<_>>().join(", ")
-            ),
+            None => {
+                let filter = self.tool_list_filter.clone();
+                let known: Vec<&str> = self
+                    .tools
+                    .keys()
+                    .filter(|name| filter.as_ref().map_or(true, |keep| keep(name)))
+                    .map(String::as_str)
+                    .collect();
+                if known.is_empty() {
+                    format!("error: unknown tool \"{}\".", call.function.name)
+                } else {
+                    format!(
+                        "error: unknown tool \"{}\". Known: {}",
+                        call.function.name,
+                        known.join(", ")
+                    )
+                }
+            }
         }
     }
 
@@ -1196,13 +1211,19 @@ impl Agent {
                     .unwrap_or_default());
             }
 
-            for call in &calls {
+            let reasoning = result
+                .choices
+                .first()
+                .and_then(|c| c.message.reasoning_content.clone())
+                .filter(|r| !r.trim().is_empty());
+
+            for (i, call) in calls.iter().enumerate() {
                 let row = Message {
                     role: "assistant".into(),
                     content: Some(Value::String(String::new())),
                     tool_calls: Some(vec![call.clone()]),
                     tool_call_id: None,
-                    reasoning_content: None,
+                    reasoning_content: if i == 0 { reasoning.clone() } else { None },
                 };
                 if retain {
                     self.push_context(row);
