@@ -52,6 +52,8 @@ pub struct Endpoint {
     pub ca_file: Option<String>,
     pub api: Option<String>,
     pub compat: Option<Value>,
+    /// Extra headers applied to every request (gateway metadata injection).
+    pub headers: Vec<(String, String)>,
 }
 
 #[derive(Debug)]
@@ -257,6 +259,9 @@ impl Generic {
             if !k.is_empty() {
                 req = req.bearer_auth(k);
             }
+        }
+        for (k, v) in &self.endpoint.headers {
+            req = req.header(k.as_str(), v.as_str());
         }
         req
     }

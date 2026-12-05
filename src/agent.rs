@@ -517,6 +517,9 @@ pub struct Factory {
     pub api_key: Option<String>,
     pub ca_file: Option<String>,
     pub proxy: Option<String>,
+    /// Extra headers applied to every request this agent sends (gateway
+    /// metadata: session/turn/agent/model prefs).
+    pub headers: Option<Vec<(String, String)>>,
     pub retain_history: Option<bool>,
     pub slot: Option<std::sync::Arc<crate::queue::Permit>>,
     pub parallel_tools: Option<bool>,
@@ -680,6 +683,7 @@ fn resolve_endpoint(provider: &str, model: &str) -> Result<ResolvedEndpoint, Age
                 ca_file: entry.ca_file.clone(),
                 api: Some(api.clone()),
                 compat: compat.clone(),
+                headers: Vec::new(),
             },
             quirks,
             api,
@@ -708,6 +712,7 @@ fn resolve_endpoint(provider: &str, model: &str) -> Result<ResolvedEndpoint, Age
                 ca_file,
                 api: None,
                 compat: None,
+                headers: Vec::new(),
             },
             quirks,
             api: "openai-completions".to_string(),
@@ -723,6 +728,7 @@ fn resolve_endpoint(provider: &str, model: &str) -> Result<ResolvedEndpoint, Age
                 ca_file: None,
                 api: None,
                 compat: None,
+                headers: Vec::new(),
             },
             quirks: b.quirks,
             api: "openai-completions".to_string(),
@@ -755,15 +761,17 @@ impl Agent {
         let provider = normalize_gateway_provider(&raw_provider);
 
         let proxy = crate::provider::normalize_proxy(opts.proxy.as_deref());
-        let (endpoint, quirks, api, compat, upstream, model, bound_spec) = if !proxy.is_empty() {
-            (
-                Endpoint {
-                    base_url: opts.base_url.clone().unwrap_or(proxy),
-                    api_key: opts.api_key.clone(),
-                    ca_file: opts.ca_file.clone(),
-                    api: None,
-                    compat: None,
-                },
+        let (mut endpoint, quirks, api, compat, upstream, model, bound_spec) =
+            if !proxy.is_empty() {
+                (
+                    Endpoint {
+                        base_url: opts.base_url.clone().unwrap_or(proxy),
+                        api_key: opts.api_key.clone(),
+                        ca_file: opts.ca_file.clone(),
+                        api: None,
+                        compat: None,
+                        headers: Vec::new(),
+                    },
                 None,
                 "openai-completions".to_string(),
                 None,
@@ -799,6 +807,9 @@ impl Agent {
             (ep, r.quirks, r.api, r.compat, r.upstream_model, model, bs)
         };
 
+        if let Some(h) = opts.headers.as_ref() {
+            endpoint.headers = h.clone();
+        }
         let client = Generic::new(endpoint)?;
         let system_prompt = opts
             .system_prompt

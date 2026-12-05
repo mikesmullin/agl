@@ -12,6 +12,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ca_file: None,
         api: None,
         compat: None,
+        headers: Vec::new(),
     })?;
 
     let req = InferenceRequest {
