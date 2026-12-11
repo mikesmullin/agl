@@ -8,7 +8,7 @@ use crate::provider::{
     render_tools, Endpoint, Generic, InferenceRequest, Message, ProviderError, SystemOneDecider,
     Channel, ToolCall, ToolSpec,
 };
-use crate::switch::{self, Answer, Domain, Ended, Mode, Outcome, SwitchError};
+use crate::switch::{self, Answer, Decider, Domain, Ended, Mode, Outcome, SwitchError};
 
 pub const FALLBACK_DEFAULT_MODEL: &str = "local-server:default";
 pub const FALLBACK_CONTEXT_WINDOW: u64 = 32_768;
@@ -499,12 +499,14 @@ pub type ToolHandler = std::sync::Arc<dyn Fn(&Value) -> Result<String, String> +
 pub struct Tool {
     pub spec: ToolSpec,
     pub handler: ToolHandler,
+    pub ends_turn: bool,
 }
 
 #[derive(Clone, Default)]
 pub struct Factory {
     pub model: Option<String>,
     pub decision_model: Option<String>,
+    pub decision_via: Option<DecisionVia>,
     pub system_prompt: Option<String>,
     pub locals: Option<Value>,
     pub tool_choice: Option<Value>,
@@ -531,6 +533,7 @@ impl std::fmt::Debug for Factory {
         f.debug_struct("Factory")
             .field("model", &self.model)
             .field("decision_model", &self.decision_model)
+            .field("decision_via", &self.decision_via)
             .field("system_prompt", &self.system_prompt)
             .field("locals", &self.locals)
             .field("tool_choice", &self.tool_choice)
@@ -611,6 +614,16 @@ pub struct Agent {
     pub decision_spec: Option<String>,
     pub decision_upstream: Option<String>,
     decision_client: Option<Generic>,
+    decision_llm: Option<String>,
+    decision_gateway: Gateway,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Gateway {
+    pub proxy: Option<String>,
+    pub api_key: Option<String>,
+    pub ca_file: Option<String>,
+    pub headers: Option<Vec<(String, String)>>,
 }
 
 impl std::fmt::Debug for Agent {
@@ -849,10 +862,23 @@ impl Agent {
             decision_spec: None,
             decision_upstream: None,
             decision_client: None,
+            decision_llm: None,
+            decision_gateway: Gateway {
+                proxy: opts.proxy.clone(),
+                api_key: opts.api_key.clone(),
+                ca_file: opts.ca_file.clone(),
+                headers: opts.headers.clone(),
+            },
         };
 
         if let Some(dm) = &opts.decision_model {
-            agent.bind_decision_model(dm)?;
+            match opts.decision_via.unwrap_or_default() {
+                DecisionVia::SystemOne => agent.bind_decision_model(dm)?,
+                DecisionVia::Llm => {
+                    agent.decision_spec = Some(dm.trim().to_string());
+                    agent.decision_llm = Some(dm.trim().to_string());
+                }
+            }
         }
         Ok(agent)
     }
@@ -931,9 +957,20 @@ impl Agent {
                     required,
                 },
                 handler: std::sync::Arc::new(handler),
+                ends_turn: false,
             },
         );
         Ok(())
+    }
+
+    pub fn end_turn_after(&mut self, name: &str) -> bool {
+        match self.tools.get_mut(name) {
+            Some(tool) => {
+                tool.ends_turn = true;
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn render_tools(&self) -> Value {
@@ -1269,6 +1306,9 @@ impl Agent {
                     oneshot.push(msg);
                 }
             }
+            if calls.iter().any(|c| self.tools.get(&c.function.name).is_some_and(|t| t.ends_turn)) {
+                return Ok(String::new());
+            }
         }
         Err(AgentError::MaxTurns(format!(
             "agent exceeded max_turns={} without a final answer",
@@ -1282,10 +1322,24 @@ impl Agent {
         input: &Value,
         handle: tokio::runtime::Handle,
     ) -> Result<Outcome, AgentError> {
+        let mut decider = self.decider(handle)?;
+        Ok(switch::run_switch(
+            domain,
+            input,
+            Mode::Run(decider.as_mut()),
+            self.decision_spec.as_deref(),
+            0.5,
+        )?)
+    }
+
+    pub fn decider(&self, handle: tokio::runtime::Handle) -> Result<Box<dyn Decider>, AgentError> {
+        if let Some(model) = &self.decision_llm {
+            return Ok(Box::new(LlmDecider::new(model.clone(), handle, self.decision_gateway.clone())));
+        }
         let client = self.decision_client.clone().ok_or_else(|| {
             AgentError::NoDecisionModel(
-                "agent.switch() needs a decision model — set decision_model on Factory \
-                 (e.g. \"systemone:default\")."
+                "this agent has no decision model — set decision_model on Factory \
+                 (e.g. \"systemone:default\", or a completion model with decision_via: Llm)."
                     .into(),
             )
         })?;
@@ -1294,14 +1348,12 @@ impl Agent {
             .clone()
             .or_else(|| self.decision_model.clone())
             .unwrap_or_default();
-        let mut decider = SystemOneDecider::new(client, model, handle);
-        Ok(switch::run_switch(
-            domain,
-            input,
-            Mode::Run(&mut decider),
-            self.decision_spec.as_deref(),
-            0.5,
-        )?)
+        Ok(Box::new(SystemOneDecider::new(client, model, handle)))
+    }
+
+    pub fn decide(&self, state: &Value, questions: &Value, handle: tokio::runtime::Handle) -> Result<Value, AgentError> {
+        let mut decider = self.decider(handle)?;
+        Ok(decider.decide(state, questions)?.answers)
     }
 
     pub fn replay(
@@ -1326,27 +1378,140 @@ impl Agent {
         steps: usize,
         handle: tokio::runtime::Handle,
     ) -> Result<Outcome, AgentError> {
-        let client = self.decision_client.clone().ok_or_else(|| {
-            AgentError::NoDecisionModel("agent.fork() needs a decision model".into())
-        })?;
-        let model = self
-            .decision_upstream
-            .clone()
-            .or_else(|| self.decision_model.clone())
-            .unwrap_or_default();
         let rows = switch::parse_trace(trace_jsonl)?;
-        let mut decider = SystemOneDecider::new(client, model, handle);
+        let mut decider = self.decider(handle)?;
         Ok(switch::run_switch(
             domain,
             &Value::Null,
             Mode::Fork {
                 trace: rows,
                 steps,
-                decider: &mut decider,
+                decider: decider.as_mut(),
             },
             self.decision_spec.as_deref(),
             0.5,
         )?)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DecisionVia {
+    #[default]
+    SystemOne,
+    Llm,
+}
+
+impl DecisionVia {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "systemone" | "system-one" | "jevlike" | "" => Some(DecisionVia::SystemOne),
+            "llm" | "completion" => Some(DecisionVia::Llm),
+            _ => None,
+        }
+    }
+}
+
+pub struct LlmDecider {
+    model: String,
+    handle: tokio::runtime::Handle,
+    gateway: Gateway,
+}
+
+impl LlmDecider {
+    pub fn new(model: String, handle: tokio::runtime::Handle, gateway: Gateway) -> Self {
+        LlmDecider { model, handle, gateway }
+    }
+
+    fn prompt(state: &Value, questions: &Value) -> String {
+        let mut out = String::from("## State\n");
+        out.push_str(&match state {
+            Value::String(s) => s.clone(),
+            other => serde_json::to_string_pretty(other).unwrap_or_default(),
+        });
+        out.push_str("\n\n## Questions\n");
+        if let Some(map) = questions.as_object() {
+            for (name, q) in map {
+                let kind = q.get("type").and_then(Value::as_str).unwrap_or("choice");
+                let instructions = q.get("instructions").and_then(Value::as_str).unwrap_or_default();
+                out.push_str(&format!("- `{name}` ({kind}): {instructions}\n"));
+                if let Some(criteria) = q.get("criteria").and_then(Value::as_object) {
+                    for (key, text) in criteria {
+                        out.push_str(&format!("  - `{key}`: {}\n", text.as_str().unwrap_or_default()));
+                    }
+                }
+                if let Some(levels) = q.get("levels").and_then(Value::as_array) {
+                    let names: Vec<&str> = levels.iter().filter_map(Value::as_str).collect();
+                    out.push_str(&format!("  levels, lowest first: {}\n", names.join(", ")));
+                }
+            }
+        }
+        out.push_str(
+            "\nAnswer every question. Reply with one JSON object and nothing else, keyed by question name: \
+             a choice question as {\"choice\": \"<option key>\"}, a noul (yes/no) question as {\"noul\": true or false}, \
+             a score question as {\"score\": <level index, 0 = lowest>}.",
+        );
+        out
+    }
+
+    fn parse(reply: &str, questions: &Value) -> Result<Value, SwitchError> {
+        let start = reply.find('{').ok_or_else(|| SwitchError::Protocol(format!("the decision model replied without JSON: {reply}")))?;
+        let end = reply.rfind('}').ok_or_else(|| SwitchError::Protocol("unterminated JSON".into()))?;
+        let raw: Value = serde_json::from_str(&reply[start..=end]).map_err(|e| SwitchError::Protocol(format!("bad JSON from the decision model: {e}")))?;
+        let mut answers = serde_json::Map::new();
+        let single = questions.as_object().map(|m| m.len() == 1).unwrap_or(false);
+        for (name, q) in questions.as_object().into_iter().flatten() {
+            let got = match raw.get(name) {
+                Some(v) if !v.is_null() => v.clone(),
+                _ if single => raw.clone(),
+                _ => Value::Null,
+            };
+            let kind = q.get("type").and_then(Value::as_str).unwrap_or("choice");
+            let answer = match kind {
+                "noul" | "bool" | "boolean" => {
+                    let v = got.get("noul").cloned().unwrap_or(got.clone());
+                    let p = v.as_bool().map(|b| if b { 1.0 } else { 0.0 }).or_else(|| v.as_f64()).unwrap_or(0.0);
+                    json!({ "noul": p })
+                }
+                "score" => json!({ "score": got.get("score").and_then(Value::as_f64).or_else(|| got.as_f64()).unwrap_or(0.0), "confidence": 1.0 }),
+                _ => {
+                    let key = got.get("choice").and_then(Value::as_str).or_else(|| got.as_str()).unwrap_or_default().trim_matches('`').to_string();
+                    let known = q.get("criteria").and_then(Value::as_object).map(|c| c.contains_key(&key)).unwrap_or(true);
+                    if key.is_empty() || !known {
+                        return Err(SwitchError::Protocol(format!("the decision model gave no valid option for `{name}`: {got}")));
+                    }
+                    json!({ "choice": key, "confidence": 1.0, "probabilities": { key.clone(): 1.0 } })
+                }
+            };
+            answers.insert(name.clone(), answer);
+        }
+        Ok(Value::Object(answers))
+    }
+}
+
+impl Decider for LlmDecider {
+    fn decide(&mut self, state: &Value, questions: &Value) -> Result<switch::Decided, SwitchError> {
+        let agent = Agent::factory(Factory {
+            model: Some(self.model.clone()),
+            system_prompt: Some("You are a decision function. You read a state and answer questions about it with JSON only.".into()),
+            retain_history: Some(false),
+            proxy: self.gateway.proxy.clone(),
+            api_key: self.gateway.api_key.clone(),
+            ca_file: self.gateway.ca_file.clone(),
+            headers: self.gateway.headers.clone(),
+            ..Default::default()
+        })
+        .map_err(|e| SwitchError::Transport(e.to_string()))?;
+        let prompt = Self::prompt(state, questions);
+        let reply = self.handle.block_on(agent.run(&prompt)).map_err(|e| SwitchError::Transport(e.to_string()))?;
+        let usage = agent.last_usage.lock().unwrap().clone().unwrap_or_default();
+        Ok(switch::Decided {
+            answers: Self::parse(&reply, questions)?,
+            usage: switch::Usage {
+                input_tokens: usage.prompt_tokens.unwrap_or(0),
+                output_tokens: usage.completion_tokens.unwrap_or(0),
+                requests: 1,
+            },
+        })
     }
 }
 
