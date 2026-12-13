@@ -607,6 +607,7 @@ pub struct Agent {
     pub tool_list_filter: Option<std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>>,
     context_window: std::sync::Mutex<Vec<ContextRow>>,
     pub last_usage: std::sync::Mutex<Option<crate::provider::TokenUsage>>,
+    pub last_finish_reason: std::sync::Mutex<Option<String>>,
     slot: Option<std::sync::Arc<crate::queue::Permit>>,
 
     pub decision_provider: Option<String>,
@@ -857,6 +858,7 @@ impl Agent {
             tool_list_filter: None,
             context_window: std::sync::Mutex::new(Vec::new()),
             last_usage: std::sync::Mutex::new(None),
+            last_finish_reason: std::sync::Mutex::new(None),
             decision_provider: None,
             decision_model: None,
             decision_spec: None,
@@ -1221,6 +1223,8 @@ impl Agent {
             if let Some(u) = &result.usage {
                 *self.last_usage.lock().unwrap() = Some(u.clone());
             }
+            *self.last_finish_reason.lock().unwrap() =
+                result.choices.first().and_then(|c| c.finish_reason.clone());
 
             let calls: Vec<ToolCall> = result
                 .choices
