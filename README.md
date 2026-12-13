@@ -87,3 +87,4 @@ explicit `bool_threshold`, because the model never said "true" or "false".
 - [factory](https://github.com/mikesmullin/factory) — the factory app.
 - [sandbox](https://github.com/mikesmullin/sandbox) — the execution backend.
 - [angela](https://github.com/mikesmullin/angela) — builds on agl.
+- [aigw](https://github.com/mikesmullin/aigw) — inference routing, model+runtime swapping, and GPU allocations.
