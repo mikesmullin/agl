@@ -761,11 +761,15 @@ fn resolve_endpoint(provider: &str, model: &str) -> Result<ResolvedEndpoint, Age
 
 impl Agent {
     pub fn factory(opts: Factory) -> Result<Self, AgentError> {
+        let proxy = crate::provider::normalize_proxy(opts.proxy.as_deref());
         let spec = match &opts.model {
             Some(m) if !m.trim().is_empty() => m.trim().to_string(),
             _ => resolve_default_model(),
         };
-        let spec = if spec == "default" {
+        // Gateway (proxy) mode: `default` travels verbatim — the gateway
+        // resolves it per request. Only standalone mode falls back to the
+        // agl-configured default here.
+        let spec = if spec == "default" && proxy.is_empty() {
             resolve_default_model()
         } else {
             spec
@@ -774,7 +778,6 @@ impl Agent {
         let (raw_provider, model) = split_provider_model(&spec);
         let provider = normalize_gateway_provider(&raw_provider);
 
-        let proxy = crate::provider::normalize_proxy(opts.proxy.as_deref());
         let (mut endpoint, quirks, api, compat, upstream, model, bound_spec) =
             if !proxy.is_empty() {
                 (

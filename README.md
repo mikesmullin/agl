@@ -80,3 +80,10 @@ not guaranteed to be calibrated for your data*. `confidence` is a 0–1 spread
 measure, not a probability of being correct. A `Noul` answer is only the
 probability that the answer is true; the boolean is derived by AGL at an
 explicit `bool_threshold`, because the model never said "true" or "false".
+
+## References
+
+- [chat / harness](https://github.com/mikesmullin/chat) — uses agl for agent/model config.
+- [factory](https://github.com/mikesmullin/factory) — the factory app.
+- [sandbox](https://github.com/mikesmullin/sandbox) — the execution backend.
+- [angela](https://github.com/mikesmullin/angela) — builds on agl.
