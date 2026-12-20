@@ -1,0 +1,32 @@
+{
+  "id": "INC-2050",
+  "title": "Mailer OAuth token expired after secret rotation",
+  "service": "notifications",
+  "started": "2026-12-19T06:12Z",
+  "impact": "~35% of email and SMS notifications failing after a secret rotation; non-critical flow degraded, checkout unaffected.",
+  "timeline": [
+    "06:00Z mailer OAuth client secret rotated",
+    "06:12Z notifications 401 rate hits 100%",
+    "06:13Z alert: notification_success drops to 0%"
+  ],
+  "evidence": {
+    "logs": "notifier: 401 invalid_client from mailer API; token refresh rejected after secret rotation at 06:00Z",
+    "metrics": "notify_401_rate=100%, notification_success=0%",
+    "traces": "send_notification -> mailer API -> 401",
+    "changes": "mailer OAuth client secret rotated 06:00Z; notifier deployment not updated"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "notify": "notification_success > 99% and 401 rate < 1%",
+    "5xx": "notification_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "token_expired",
+    "action": "rotate_secret",
+    "check": "notify",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

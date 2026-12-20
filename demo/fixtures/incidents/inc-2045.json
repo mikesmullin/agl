@@ -1,0 +1,32 @@
+{
+  "id": "INC-2045",
+  "title": "Cache stampede after short TTL deploy",
+  "service": "catalog",
+  "started": "2026-12-19T11:24Z",
+  "impact": "~30% of catalog page requests fail; slow responses for many shoppers.",
+  "timeline": [
+    "11:20Z catalog cache TTL deploy 300s -> 5s",
+    "11:23Z Redis CPU hits 99%",
+    "11:24Z catalog_5xx climbs to 15%"
+  ],
+  "evidence": {
+    "logs": "catalog-cache: miss storm after TTL change; origin fetch timeouts; redis CPU 99%",
+    "metrics": "redis_cpu=99%, catalog_5xx=15%, p99=2800ms",
+    "traces": "GET /catalog -> cache miss -> origin timeout",
+    "changes": "deploy at 11:20Z reduced cache TTL from 300s to 5s"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "5xx": "catalog_5xx < 1% for 5 minutes",
+    "redis": "redis_cpu < 70% and catalog_5xx < 1%",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "cache_stampede",
+    "action": "restore_ttl",
+    "check": "redis",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

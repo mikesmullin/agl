@@ -1,0 +1,32 @@
+{
+  "id": "INC-2044",
+  "title": "Expired TLS certificate breaks mobile API",
+  "service": "edge-gateway",
+  "started": "2026-12-19T00:04Z",
+  "impact": "All mobile API traffic fails TLS handshake; widespread outage across all customers.",
+  "timeline": [
+    "00:00Z edge TLS certificate expires",
+    "00:04Z mobile API handshake failures alert",
+    "00:05Z incident declared SEV1"
+  ],
+  "evidence": {
+    "logs": "edge-gateway: x509 certificate has expired at 2026-12-19T00:00Z; renewal job failed with permission error",
+    "metrics": "edge_tls_handshake_fail=100%, api_5xx=55%",
+    "traces": "client -> edge -> TLS handshake error",
+    "changes": "certificate renewal cronjob failed last night; no app deploys"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "tls": "TLS handshake success rate > 99.9% for 5 minutes",
+    "5xx": "api_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev1",
+    "root_cause": "cert_expiry",
+    "action": "renew_cert",
+    "check": "tls",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

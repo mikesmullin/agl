@@ -8,6 +8,7 @@ import { desk_light, pc_light_color } from '/workspace/agl-common/lib/tool/home.
 const _scriptStart = Date.now();
 let finalOutput = { output: null, summary: '(agent produced no summary)' };
 const agent = await Agent.factory({
+  model: 'default', // aigw resolves `default` to its own default_model
   parallel_tools: true,
   system_prompt:
     'You are a personal assistant agent.\n' +

@@ -1,3 +1,55 @@
+/*
+ * mini-handlebars — a small Handlebars-like template engine (no dependencies).
+ *
+ * Supported syntax
+ * ----------------
+ *
+ * Expressions
+ *   {{path}}              interpolate a value (null/false render as '')
+ *   {{a.b.c}}             dotted paths
+ *   {{[literal key]}}     bracketed path segments (quoted or unquoted)
+ *   {{this}} {{./x}}      current context value / child of current context
+ *   {{../x}} {{../../x}}  parent frame(s) (also works inside blocks)
+ *   \{{foo}}              escape a mustache; emits {{foo}} literally
+ *
+ * Helpers (blocks)
+ *   {{#if expr}}...{{/if}}            truthy branch (falsy: null, false, '', 0, [])
+ *   {{#unless expr}}...{{/unless}}    inverse of if
+ *   {{#with expr}}...{{/with}}        push expr as context; inverse if empty
+ *   {{#each expr}}...{{/each}}        iterate arrays or objects; inverse if empty
+ *
+ * Conditionals and inversion
+ *   {{else}}                  start the inverse branch of any block
+ *   {{else if expr}}          chained conditional (also {{else unless expr}})
+ *
+ * Iteration data (inside {{#each}})
+ *   {{@index}}  0-based position
+ *   {{@key}}    key (same as index for arrays)
+ *   {{@first}}  true on the first item
+ *   {{@last}}   true on the last item
+ *   @-paths also support dot access, e.g. {{@index}} or parent data via @../...
+ *
+ * Helper arguments
+ *   Helper arguments may be paths or literals: true, false, null,
+ *   undefined, numbers, and single- or double-quoted strings.
+ *   If a resolved value is a function, it is invoked with the current
+ *   context as `this` and its return value is rendered.
+ *
+ * Whitespace control
+ *   {{~expr}}   strip whitespace to the left of the tag
+ *   {{expr~}}   strip whitespace to the right of the tag
+ *   A block tag alone on its line (with only whitespace around it) is
+ *   treated as standalone: the line's indentation and trailing newline
+ *   are removed.
+ *
+ * Notes
+ *   - There is no HTML escaping: output is inserted verbatim.
+ *   - Unknown helpers, malformed paths, and unclosed blocks throw an
+ *     Error prefixed with `mini-handlebars:`.
+ *   - `applyLocals(template, locals)` returns the template unchanged
+ *     when `locals` is null/undefined or not a plain object; otherwise it
+ *     compiles once and renders against `locals`.
+ */
 const BUILTIN = { if: true, unless: true, each: true, with: true };
 export function compile(template) {
   const ast = parse(String(template ?? ''));
@@ -270,7 +322,7 @@ function frame(value, data) {
 function parsePath(str) {
   const s = String(str ?? '').trim();
   const segs = [];
-  if (!s) return segs;
+  if (!s) return { data: false, segs };
   let data = false;
   let i = 0;
   if (s[0] === '@') {

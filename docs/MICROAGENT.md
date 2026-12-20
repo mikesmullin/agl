@@ -90,3 +90,94 @@ Supporting good practices (not pass/fail):
 - The better interfaces became more explicit: XML-tagged inputs in, typed fields out.
 - The better implementations left operational work in deterministic code and kept the model on judgment tasks.
 - The better refactors removed unnecessary microagents entirely when plain code was both cheaper and more reliable.
+
+---
+
+## Appendix: Cloudflare Clairic (System One extraction) compared
+
+*Research note, appended 2026-12-19. Cloudflare Clairic is a different rung of
+the same ladder, not a competitor to microagents.*
+
+### What Clairic is
+
+A model from Cloudflare's Workers AI team — preview 19 Oct 2026, open weights
+(Apache 2.0) 18 Nov 2026 — billed as the first **"System One *extraction*"
+model**. You send a `state` (text + optional images/PDFs) plus a schema of
+**typed fields**, and it returns one typed value per field: extracted verbatim
+(with character spans), computed, estimated within your `min`/`max` (median +
+p10–p90), or forecasted up to 64 steps. No prose generation, input-tokens-only
+billing, sub-second answers, and every answer carries `p_null` + confidence.
+Cloudflare frames the family as a cascade: *"Extraction models turn raw input
+into typed values, decision models turn values into decisions, and LLMs turn
+decisions into words."* Clairic is the **extract** rung; Jev/Clef are the
+**decide** rung; LLMs write the words.
+
+### Clairic vs. the MICROAGENT concept
+
+| Dimension | MICROAGENT (this doc) | Cloudflare Clairic |
+|---|---|---|
+| **What it is** | A *discipline* for structuring LLM agent code | A *specific model* with a fixed API |
+| **Model class** | System Two — generative LLM via `Agent.factory`/`run` | System One — extraction, one parallel pass, no token generation |
+| **Unit of work** | **One subjective decision** (classify, recommend, map intent, relevance) | **One request = many typed fields** (extract, compute, estimate, forecast) |
+| **Output contract** | Exactly one final tool call, typed via JSON schema | One typed value per field, always a valid value of the declared type **or `null`** |
+| **Uncertainty** | Not in the contract (you'd bolt on a field) | Built-in: `p_null`, confidence, intervals, spans, per-field `null_threshold` |
+| **Deterministic boundary** | Core invariant — code does I/O, parsing, retries, formatting | Same philosophy, stated bluntly: *"extract inputs with Clairic, do the math in code"* |
+| **Focus** | One question, full attention; split independent decisions into separate microagents | Many fields per request (split across parallel passes); focus is per-field, not per-request |
+| **Cost / latency** | LLM tokens, slower, output-token cost | Input-tokens-only, p50 ≈ 155–358 ms, no output-token charge |
+| **Guarantee** | Typed *shape* (you still validate) | **Format** guaranteed, truth not — *"well formed, not necessarily correct"* |
+| **Grounding** | — | Character spans back to the source text |
+
+### What this means for this stack
+
+**They are different rungs of the same ladder.** The existing taxonomy already
+matches Cloudflare's: agl's `run()` is System Two (generative), and agl's
+`switch()`/`/v1/systemone` is System One **decide** (Jev-like Choice/Score/Noul).
+Clairic is the System One **extract** rung agl does not have yet. It answers no
+Choice/Score/Noul questions — it is not Jev-compatible — so it would not replace
+`switch()`; it would sit beside it.
+
+**Where they genuinely overlap:** both enforce the two invariants this doc calls
+load-bearing — *typed output* and *deterministic boundary*. Clairic is
+essentially the microagent contract productized into a model, but for extraction
+rather than judgment. Its `p_null`/confidence/intervals are a richer uncertainty
+story than the output-tool contract (which has no built-in confidence), and its
+spans give the auditability this doc wants deterministic code to preserve.
+
+**Where they diverge, and why it matters:**
+
+- **One decision vs. many fields.** This doc insists on *one* subjective decision
+  per microagent and says to split independent ones. Clairic batches a whole
+  schema in one pass. That is fine because they answer different question
+  shapes — a microagent asks "which category / should we / is this relevant?"
+  (judgment, no ground truth in the input); Clairic asks "what's the total? when
+  was it delivered?" (a value the input determines or does not).
+- **Generative vs. parallel-pass.** A microagent spends output tokens to emit a
+  typed answer; Clairic reads the input once and decodes under type constraints.
+  For the structured-output-call workload many microagents reduce to, Clairic is
+  dramatically cheaper and faster.
+- **The judgment floor.** The genuinely *subjective* microagents —
+  recommendation, intent mapping, relevance where the input does not contain the
+  answer — still need System Two (or a decide model like Jev/`switch()`).
+  Clairic cannot do those.
+
+**The natural extension of this doc's own rule:** *"if a branch can be handled
+with a cheap deterministic rule, regex, lookup, or parser, do that instead of
+creating a microagent."* Clairic is the model-shaped continuation of that
+principle: when the answer is a **typed value** rather than a **judgment**, reach
+for an extraction model instead of an LLM. Many microagents in practice are
+extraction tasks dressed as decisions ("pull the invoice total," "classify into
+these labels") — those are Clairic-shaped and would be cheaper, faster, and more
+type-safe served by it. The ones that remain genuinely subjective stay as LLM
+microagents (or move to the `switch()` decide loop).
+
+**If Clairic were wired in:** it would be a third loop shape alongside `run()`
+and `switch()` — an `extract()` that POSTs `{state, fields}` and gets typed
+values + `p_null`/confidence/spans back. aigw could route it as another model
+class. It complements rather than replaces the existing two loops.
+
+**Caveat:** Clairic's accuracy claims are Cloudflare's own self-reported evals
+against competitors they chose; there are no public extraction benchmarks, and
+the docs disagree on input limits (4 vs. 32 images) and on whether it "generates
+no tokens" (launch) vs. "generates output tokens but we absorb the cost"
+(November rebuild). Worth a hands-on test before betting a microagent class on
+it.

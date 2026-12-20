@@ -1,0 +1,32 @@
+{
+  "id": "INC-2047",
+  "title": "Log volume full halts ingestion",
+  "service": "log-collector",
+  "started": "2026-12-19T08:10Z",
+  "impact": "Log ingestion paused across one cluster; audit logs being dropped.",
+  "timeline": [
+    "08:00Z debug logging enabled fleet-wide",
+    "08:08Z log volume reaches 100%",
+    "08:10Z write failures alert"
+  ],
+  "evidence": {
+    "logs": "log-collector: write /var/log/app.log: no space left on device; debug lines flooding",
+    "metrics": "node_fs_avail=0%, log_drop_rate=100%",
+    "traces": "log export failed: ENOSPC",
+    "changes": "debug log verbosity enabled 08:00Z"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "disk": "node_fs_avail > 20% and log_drop_rate < 1%",
+    "5xx": "checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "disk_full",
+    "action": "free_disk",
+    "check": "disk",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

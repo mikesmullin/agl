@@ -1,0 +1,32 @@
+{
+  "id": "INC-2049",
+  "title": "Payment provider upstream 503 outage",
+  "service": "checkout",
+  "started": "2026-12-19T18:22Z",
+  "impact": "~15% of card payments fail because the external payment provider returns 503s.",
+  "timeline": [
+    "18:20Z provider api.payments.example starts returning 503",
+    "18:22Z checkout provider error rate 38%",
+    "18:25Z checkout_5xx reaches 15%"
+  ],
+  "evidence": {
+    "logs": "payment-client: root cause is upstream provider outage; 503 Service Unavailable from api.payments.example; retry exhausted; provider status page confirms incident",
+    "metrics": "provider_error_rate=38% (upstream 503s), checkout_5xx=15%, p99=4100ms",
+    "traces": "charge -> api.payments.example 503 -> retries exhausted",
+    "changes": "no deploys or config changes; provider status page reports incident"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "provider": "provider_error_rate < 2% and checkout_5xx < 1%",
+    "5xx": "checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "upstream_outage",
+    "action": "failover_provider",
+    "check": "provider",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

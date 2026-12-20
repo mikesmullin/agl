@@ -1,0 +1,32 @@
+{
+  "id": "INC-2043",
+  "title": "Payment DB connection pool exhaustion",
+  "service": "payments-db",
+  "started": "2026-12-19T02:14Z",
+  "impact": "~20% of payment authorizations timing out; SEV2 degradation.",
+  "timeline": [
+    "02:00Z nightly ledger batch started",
+    "02:14Z payments p99 climbs to 5s",
+    "02:16Z pool exhaustion alerts fire"
+  ],
+  "evidence": {
+    "logs": "db-pool: root cause is connection pool exhaustion; timeout acquiring connection after 30000ms; ledger batch holds idle-in-transaction connections",
+    "metrics": "db_pool_used=1.0 (pool exhausted), checkout_5xx=9%, p99=5000ms",
+    "traces": "charge -> db query wait 30s -> 504",
+    "changes": "no code deploys; nightly ledger batch started 02:00Z with new query"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "db_pool": "db_pool_used < 0.7 and checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms",
+    "5xx": "checkout_5xx < 1% for 5 minutes"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "db_saturation",
+    "action": "scale_db",
+    "check": "db_pool",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

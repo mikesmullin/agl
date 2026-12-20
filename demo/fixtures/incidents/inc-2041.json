@@ -1,0 +1,32 @@
+{
+  "id": "INC-2041",
+  "title": "Checkout 500s after EU feature flag rollout",
+  "service": "checkout",
+  "started": "2026-12-19T14:02Z",
+  "impact": "~30% of EU payment attempts failing with HTTP 500; US unaffected.",
+  "timeline": [
+    "14:01Z feature flag payments_v2 enabled for EU",
+    "14:02Z checkout_5xx rises 0.2% -> 12%",
+    "14:04Z alert: checkout_5xx > 5%"
+  ],
+  "evidence": {
+    "logs": "payments-service: payments_v2 missing merchant_region config -> NullPointerException at charge(); checkout retries 3x then returns 500",
+    "metrics": "checkout_5xx=12% (EU only), p99=4200ms, db_pool_used=0.94",
+    "traces": "POST /pay -> payments-service/charge -> 3.9s timeout -> 502",
+    "changes": "no code deploys in 24h; payments_v2 flag enabled EU 14:01Z"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "5xx": "checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms",
+    "traces": "No more payment-service timeouts in traces"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "flag_misconfig",
+    "action": "disable_flag",
+    "check": "5xx",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

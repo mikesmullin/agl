@@ -1,0 +1,32 @@
+{
+  "id": "INC-2046",
+  "title": "Order queue poison message backlog",
+  "service": "order-worker",
+  "started": "2026-12-19T16:02Z",
+  "impact": "45% of orders delayed by 45 minutes; fulfillment SLA breached for many customers.",
+  "timeline": [
+    "16:00Z poison order message 8821 enters queue",
+    "16:02Z consumer lag begins growing",
+    "16:10Z queue_depth alert fires"
+  ],
+  "evidence": {
+    "logs": "order-worker: poison message id=8821 failing validation; retry_count=14400; head-of-line blocking",
+    "metrics": "queue_depth=52000, consumer_lag=2700s",
+    "traces": "process_order -> validation error loop for message 8821",
+    "changes": "no deploys in 24h; queue has one invalid test order"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "queue": "queue_depth decreasing and consumer_lag < 5 minutes",
+    "5xx": "checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "poison_message",
+    "action": "purge_poison",
+    "check": "queue",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

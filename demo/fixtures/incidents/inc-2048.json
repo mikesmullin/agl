@@ -1,0 +1,32 @@
+{
+  "id": "INC-2048",
+  "title": "Inventory DNS record missing after resolver change",
+  "service": "checkout",
+  "started": "2026-12-19T15:08Z",
+  "impact": "~25% of checkout sessions fail because inventory lookup times out.",
+  "timeline": [
+    "15:05Z VPC DNS resolver config changed",
+    "15:08Z inventory.internal NXDOMAIN errors",
+    "15:09Z checkout_5xx rises to 12%"
+  ],
+  "evidence": {
+    "logs": "resolver: NXDOMAIN inventory.internal; DNS lookup retries fail",
+    "metrics": "inventory_timeout=25%, checkout_5xx=12%",
+    "traces": "checkout -> inventory.internal DNS lookup failed",
+    "changes": "no app deploys; VPC DNS resolver change at 15:05Z"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "dns": "DNS resolves inventory.internal and checkout_5xx < 1%",
+    "5xx": "checkout_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "dns_failure",
+    "action": "restore_dns",
+    "check": "dns",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}

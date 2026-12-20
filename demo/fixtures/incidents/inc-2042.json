@@ -1,0 +1,32 @@
+{
+  "id": "INC-2042",
+  "title": "Search 500s after ranking-v2 deploy",
+  "service": "search-api",
+  "started": "2026-12-19T09:12Z",
+  "impact": "~40% of search requests return HTTP 500 in all regions after a deploy; SEV2 degradation.",
+  "timeline": [
+    "09:10Z search 3.12.1 deployed",
+    "09:12Z search_5xx jumps 0.1% -> 18%",
+    "09:15Z incident declared"
+  ],
+  "evidence": {
+    "logs": "search-api: ranking-v2 panic NullPointerException at ScoreIndex ranking.go:214; started immediately after deploy 3.12.1",
+    "metrics": "search_5xx=18%, p99=3100ms, deploy_version=3.12.1",
+    "traces": "POST /search -> ranking-v2 -> panic -> 500",
+    "changes": "deploy search 3.12.1 at 09:10Z; no feature flags changed"
+  },
+  "policy": "SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.",
+  "checks": {
+    "5xx": "search_5xx < 1% for 5 minutes",
+    "p99": "p99 latency < 500ms",
+    "traces": "No ranking-v2 panics in traces"
+  },
+  "expected": {
+    "severity": "sev2",
+    "root_cause": "deploy_regression",
+    "action": "rollback_deploy",
+    "check": "5xx",
+    "comm": "status",
+    "closeout": "postmortem"
+  }
+}
