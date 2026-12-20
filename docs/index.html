@@ -1,0 +1,1588 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGL documentation</title>
+<meta name="description" content="Learn AGL: a minimalist Bun agent library with an Agent factory, a generative run loop, and a System One decision Decider over the AI Gateway (aigw).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='5' rx='7' ry='2.2' fill='none' stroke='%23ffc27a' stroke-width='2'/%3E%3Crect x='3' y='8' width='26' height='21' rx='7' fill='%237a4dff'/%3E%3Crect x='7' y='13' width='18' height='11' rx='4' fill='%23fffdf8'/%3E%3Ccircle cx='12' cy='18' r='2' fill='%236d3fd1'/%3E%3Ccircle cx='20' cy='18' r='2' fill='%236d3fd1'/%3E%3C/svg%3E">
+<script>
+try {
+  if (localStorage.getItem('agl.docs.theme') === 'light') document.documentElement.dataset.theme = 'light'
+} catch {}
+</script>
+<script defer src="https://mikesmullin.github.io/hilite/hilite.js?v=1.2.0" data-hilite-root="body"></script>
+<style>
+:root {
+  color-scheme: light;
+  --paper:#fffdf8; --rail:#fbf8f1; --soft:#f5efe4; --wash:#f1e8ff;
+  --ink:#241a33; --text:#463b58; --muted:#70657f; --line:#e6dccb; --blue:#6d3fd1;
+  --purple:#a83fa3; --lilac:#f6eaff; --green:#0d8a6a; --mint:#e2f7ef;
+  --amber:#a35a12; --cream:#fff3de; --shadow:#2a1a400a; --bar:68px; --side:262px;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+[data-theme=dark] {
+  color-scheme:dark;
+  --paper:#121019; --rail:#17141f; --soft:#211c2d; --wash:#2d2347;
+  --ink:#f7f2ff; --text:#d3cae2; --muted:#a99cbb; --line:#362e47; --blue:#c4a3ff;
+  --purple:#f0a3dd; --lilac:#3a2a57; --green:#7ee0bd; --mint:#17392f;
+  --amber:#ffc27a; --cream:#3d2b15; --shadow:#0002;
+}
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+html { scroll-padding-top:calc(var(--bar) + 25px); -webkit-text-size-adjust:100% }
+body { margin:0; font:16px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; background:var(--paper); color:var(--text); -webkit-font-smoothing:antialiased }
+a { color:var(--blue); text-underline-offset:.19em; text-decoration-thickness:1px }
+a:hover { text-decoration:none }
+button,input { font:inherit; color:inherit }
+button { padding:0; background:none; border:0; cursor:pointer }
+:focus-visible { outline:3px solid #b58cff; outline-offset:3px }
+[hidden] { display:none!important }
+::selection { background:#c4a3ff55 }
+.icon { display:inline-block; width:1.25em; height:1.25em; vertical-align:-.24em; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.skip { position:fixed; left:12px; top:-100px; background:var(--paper); padding:6px 12px; z-index:9 }
+.skip:focus { top:10px }
+header { position:sticky; top:0; background:var(--paper); z-index:4; border-bottom:1px solid var(--line) }
+.bar,.shell { width:min(100%,1550px); margin:auto; display:flex }
+.bar { height:calc(var(--bar) - 1px); align-items:center; padding:0 32px; gap:18px }
+.brand { display:flex; align-items:center; text-decoration:none; gap:10px; font-size:22px; letter-spacing:-.9px; color:var(--ink); font-weight:740 }
+.brand span { font-size:16px; font-weight:520; color:var(--muted); letter-spacing:-.3px; display:flex; align-items:center; gap:13px }
+.brand span:before { content:""; display:inline-block; width:1px; height:21px; background:var(--line); transform:skewX(-18deg); margin-left:5px }
+#find { margin-left:auto; display:flex; align-items:center; gap:9px; width:min(30vw,340px); font-size:14px; background:var(--rail); border:1px solid var(--line); border-radius:9px; padding:6px 10px 6px 12px; color:var(--muted) }
+#find:hover { border-color:var(--blue) }
+kbd { display:inline-block; font:500 .84em/1.5 var(--mono); border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 .4em; color:var(--text); background:var(--paper); white-space:nowrap }
+#find kbd { font:500 11px/1.8 system-ui,sans-serif; margin-left:auto; color:var(--muted); padding:0 6px }
+.square { display:grid; place-items:center; width:35px; height:35px; flex:none; border-radius:8px }
+.square:hover,.sidebar a:hover { background:var(--soft); color:var(--ink) }
+#menu,#dismiss,.shade { display:none }
+.sidebar { width:var(--side); flex:none; background:var(--rail); position:sticky; top:var(--bar); height:calc(100dvh - var(--bar)); overflow:auto; padding:29px 17px 50px; border-right:1px solid var(--line); align-self:flex-start; box-shadow:-100vw 0 0 100vw var(--rail) }
+.group { margin:25px 11px 8px; color:var(--muted); font-size:11px; letter-spacing:1.25px; font-weight:680; text-transform:uppercase }
+.group:first-child { margin-top:0 }
+.sidebar a { font-size:14px; line-height:1.4; font-weight:475; display:flex; gap:11px; align-items:center; text-decoration:none; color:var(--text); padding:9px 11px; border-radius:7px; margin:1px 0 }
+.sidebar .icon { color:var(--muted); width:17px; height:17px }
+.sidebar a[aria-current] { color:var(--blue); font-weight:640; background:var(--wash) }
+.sidebar a[aria-current] .icon { color:inherit; stroke-width:2 }
+main { min-width:0; flex:1; padding:42px clamp(32px,5vw,86px) 64px; overflow-wrap:anywhere }
+main:focus { outline:none }
+.reading { max-width:1050px; margin:auto }
+.reading:has(#overview[hidden]) { display:grid; grid-template-columns:minmax(0,1fr) 186px; gap:0 clamp(30px,4vw,68px) }
+article { min-width:0 }
+article:not(#overview),#pager { max-width:770px; width:100%; margin-inline:auto }
+.crumbs { font-size:13px; display:flex; gap:10px; align-items:center; color:var(--muted); margin-bottom:23px }
+.crumbs a { text-decoration:none; display:flex; gap:6px; align-items:center }
+.crumbs .icon { width:15px }
+#outline { align-self:start; position:sticky; top:calc(var(--bar) + 41px); grid-area:1/2; max-height:calc(100dvh - var(--bar) - 60px); overflow:auto; font-size:13px; line-height:1.5 }
+#outline strong { display:block; margin-bottom:11px }
+#outline a { display:block; padding:6px 0 6px 14px; color:var(--muted); text-decoration:none; border-left:1px solid var(--line) }
+#outline a:is(:hover,[aria-current]) { color:var(--blue); border-color:var(--blue) }
+#outline a.sub { padding-left:28px; font-size:12px }
+.contents a.sub { padding-left:14px; font-size:14px }
+.contents { display:none; padding:12px 16px; margin:0 0 25px; background:var(--rail); border:1px solid var(--line); border-radius:9px }
+.contents a { display:block; font-size:15px; margin-top:9px }
+h1,h2,h3,strong,b { color:var(--ink) }
+h1,h2,h3 { line-height:1.23; text-wrap:balance; letter-spacing:-.035em; font-weight:700 }
+h1 { font-size:clamp(34px,3.45vw,46px); margin:0 0 18px; letter-spacing:-.045em }
+h2 { margin:1.8em 0 .7em; font-size:26px }
+h3 { margin:1.65em 0 .5em; font-size:19px; letter-spacing:-.02em }
+h2:focus,h1:focus { outline:none }
+.permalink { text-decoration:none; color:var(--muted); opacity:0; padding-left:7px; font-size:.77em; vertical-align:.05em }
+h2:hover .permalink,.permalink:focus { opacity:1 }
+p,ul,ol,figure,dl { margin:0 0 1.1em }
+h1 + p { font-size:18px; line-height:1.6; color:var(--muted); margin-bottom:1.6em }
+ul,ol { padding-left:1.45em }
+li { margin-bottom:.54em; padding-left:.2em }
+li::marker { color:var(--blue); font-weight:650 }
+strong,b { font-weight:640 }
+code,pre { font-family:var(--mono); font-variant-ligatures:none }
+code { font-size:.88em; background:var(--soft); color:var(--ink); padding:.13em .31em; border-radius:4px }
+a code { color:inherit }
+pre { margin:0 0 22px; font-size:14px; line-height:1.7; padding:17px 20px; overflow:auto; background:#1c1628; border-radius:10px; color:#ece3ff; scrollbar-color:#54627a transparent }
+.snippet { margin:1.35em 0; background:#241c33; border-radius:11px; color:#dcd0f5; overflow:hidden }
+.snippet pre { margin:0; border-radius:0 }
+.snippet figcaption { display:flex; align-items:center; justify-content:space-between; padding:7px 12px 7px 19px; color:inherit; font:13px/1.6 var(--mono); gap:8px; margin:0 }
+.copy { display:flex; align-items:center; gap:7px; border-radius:6px; padding:4px 7px; font:500 12px system-ui,sans-serif; color:#e3ebff; flex:none }
+.copy:hover { background:#ffffff19 }
+.key { color:#c4a3ff }
+.string { color:#8ce8c8 }
+.note { margin:1.4em 0; padding:16px 19px 16px 48px; border-radius:9px; position:relative; font-size:15px; background:var(--wash); --tone:var(--blue) }
+.note > .icon { position:absolute; top:19px; left:17px; color:var(--tone) }
+.note > strong:first-of-type { color:var(--tone) }
+.warn { background:var(--cream); --tone:var(--amber) }
+.check { background:var(--mint); --tone:var(--green) }
+table { width:100%; border-collapse:collapse; font-size:15px; line-height:1.56; margin:1.25em 0 1.6em; text-align:left }
+th,td { padding:12px 13px; border-bottom:1px solid var(--line); vertical-align:top }
+th { color:var(--muted); background:var(--soft); font-size:13px; font-weight:600 }
+td:first-child { width:30%; font-weight:550; color:var(--ink) }
+.shot,.diagram,video[controls] { display:block; border-radius:12px; width:100%; height:auto; border:1px solid var(--line) }
+.zoom { width:100%; cursor:zoom-in; display:block }
+figcaption { margin-top:10px; color:var(--muted); line-height:1.6; font-size:14px }
+#pager { margin-top:50px; padding-top:24px; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; grid-column:1 }
+#pager a { font-size:15px; font-weight:600; text-decoration:none }
+#pager a:hover { text-decoration:underline }
+#pager small { display:block; color:var(--muted); font-size:13px; font-weight:450 }
+#pager .next { text-align:right; margin-left:auto }
+.reading:has(#overview:not([hidden])) #pager { max-width:none }
+summary { cursor:pointer; color:var(--blue); font-weight:580; font-size:15px }
+summary:hover { text-decoration:underline; text-underline-offset:3px }
+.hero { display:grid; grid-template-columns:55% 45%; position:relative; align-items:center; margin:0 0 43px; min-height:290px }
+.hero h1 { font-size:clamp(37px,3.83vw,57px); letter-spacing:-.055em; line-height:1.12; margin-bottom:18px }
+.hero p { max-width:490px; font-size:clamp(17px,1.4vw,20px); line-height:1.58; margin:0; color:var(--muted) }
+.eyebrow { display:flex; align-items:center; gap:9px; color:var(--blue); font-size:12px; letter-spacing:1.45px; font-weight:700; text-transform:uppercase; margin:0 0 15px }
+.eyebrow:before { content:""; width:23px; height:2px; background:currentColor }
+.art { width:100%; max-width:470px; height:auto; justify-self:end; z-index:-1; pointer-events:none; filter:drop-shadow(0 18px 30px #2a1a4026) }
+.diagram { background:var(--soft) }
+.actions { margin-top:27px; display:flex; flex-wrap:wrap; gap:12px }
+.actions a { padding:10px 17px; font-size:14px; font-weight:600; display:inline-flex; gap:10px; align-items:center; border-radius:8px; border:1px solid var(--line); color:var(--ink); text-decoration:none; box-shadow:0 2px 3px var(--shadow); background:var(--paper) }
+.actions .primary { background:#7a4dff; border-color:#6d3fd1; color:#fff; box-shadow:0 3px 6px #6d3fd12b }
+.actions a:hover { border-color:var(--blue); color:var(--blue) }
+.actions .primary:hover { background:#5f37c9; color:white }
+#overview h2 { font-size:25px; margin:0 0 20px; letter-spacing:-.033em }
+.paths { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:0 0 45px }
+.path { border:1px solid var(--line); padding:22px; border-radius:13px; box-shadow:0 2px 5px var(--shadow); color:var(--muted); text-decoration:none; line-height:1.55; font-size:15px; --tone:var(--blue); --tint:var(--wash) }
+.path:nth-child(2) { --tone:var(--purple); --tint:var(--lilac) }
+.path:nth-child(3) { --tone:var(--green); --tint:var(--mint) }
+.path:hover { border-color:var(--tone); box-shadow:0 5px 14px var(--shadow) }
+.path strong { display:block; font-size:18px; line-height:1.3; letter-spacing:-.025em; margin:17px 0 7px }
+.path > .icon { float:right; margin-top:4px }
+.path:hover > .icon { color:var(--tone) }
+.badge { color:var(--tone); background:var(--tint); width:41px; height:41px; border-radius:11px; display:grid; place-items:center; font-size:18px }
+.tour { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:12px }
+.switch { display:flex; flex-wrap:wrap; gap:8px 18px }
+.switch button { font-size:14px; font-weight:550; padding:0 1px 5px; color:var(--muted) }
+.switch [aria-pressed=true] { color:var(--blue); border-bottom:2px solid }
+#overview figure { margin-bottom:40px; scroll-margin-top:55px }
+#overview td:first-child { width:33% }
+dialog { background:var(--paper); color:var(--text); border:1px solid var(--line); padding:0; border-radius:15px; box-shadow:0 16px 96px #020a2640 }
+dialog::backdrop { background:#0d163d66; backdrop-filter:blur(3px) }
+body:has(dialog[open]) { overflow:hidden }
+#search { width:min(640px,94vw); margin:10vh auto 0; overflow:hidden; max-height:80dvh }
+.query { padding:13px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line) }
+#query { min-width:0; flex:1; border:none; background:none; outline:none; color:var(--ink); font-size:17px }
+#results { max-height:calc(80dvh - 115px); overflow:auto; padding:10px }
+#results a { display:block; text-decoration:none; color:var(--muted); padding:10px 14px; border-radius:8px; font-size:14px; line-height:1.55; overflow-wrap:anywhere }
+#results a[aria-selected=true] { background:var(--wash) }
+#results strong { display:block; font-size:15px }
+#results mark { background:none; color:var(--blue); font-weight:650 }
+#status { padding:11px 20px; font-size:13px; border-top:1px solid var(--line); color:var(--muted) }
+#viewer { width:fit-content; max-width:97vw; max-height:96dvh; border:none; background:#080808 }
+#viewer img { display:block; width:auto; max-width:97vw; max-height:96dvh; cursor:zoom-out }
+#viewer button { position:absolute; top:8px; right:8px; color:white; background:#202634; border:1px solid #64748b }
+#factory-of-factories { container-type:inline-size }
+.factory-intro { position:relative; isolation:isolate; padding:5cqi 0 6cqi; min-height:45cqi }
+#factory-of-factories > :not(.factory-intro) { position:relative }
+.factory-art {
+  position:absolute; z-index:-1; pointer-events:none; overflow:hidden;
+  width:63.7%; aspect-ratio:1; top:-8.35cqi; right:-4cqi;
+}
+.factory-art video { display:block; width:100%; height:100% }
+#factory-motion { position:absolute; right:0; top:41cqi; width:30px; height:30px; color:white; background:#10131ba8; border:1px solid #ffffff38; border-radius:50%; font-size:13px }
+#factory-motion:hover { background:#10131b }
+.factory-intro h1 { font-size:clamp(46px,8.3cqi,66px); line-height:1.01; letter-spacing:-.055em }
+.factory-intro h1 span { display:block; color:var(--green) }
+.factory-intro p { width:45%; text-wrap:pretty; color:var(--text); line-height:1.55; margin:0 }
+#independent-factories { margin-top:.6em }
+@container (width < 555px) {
+  .factory-intro { padding-top:8cqi; padding-bottom:8cqi }
+  .factory-art { width:65.7%; top:-5.33cqi; right:-5cqi }
+  #factory-motion { top:46cqi }
+  .factory-intro h1 { font-size:10.3cqi; margin-bottom:0 }
+  .factory-intro p { width:100%; margin-top:calc(28cqi - 23px) }
+  .factory-intro .eyebrow { font-size:10px; letter-spacing:1px }
+}
+@media(max-width:1210px) {
+  :root { --side:233px }
+  .sidebar { padding-inline:11px }
+  main { padding-inline:3.8vw }
+  .path { padding:18px }
+  .paths { gap:13px }
+  .hero { margin-bottom:32px }
+}
+@media(max-width:1090px) {
+  .reading:has(#overview[hidden]) { display:block }
+  #outline { display:none }
+  .contents { display:block }
+  .hero h1 { font-size:3.6vw }
+}
+@media(max-width:910px) {
+  :root { --bar:60px }
+  .bar { padding-inline:18px; gap:13px }
+  #menu { display:grid }
+  .sidebar { display:none; position:fixed; z-index:6; inset:0 auto 0 0; height:100dvh; width:min(310px,86vw); padding:15px 17px 35px; box-shadow:none }
+  body.open { overflow:hidden }
+  .open .sidebar { display:block }
+  .open .shade { display:block; position:fixed; inset:0; z-index:5; background:#0d163d66 }
+  #dismiss { display:grid; margin:0 0 0 auto }
+  .sidebar a { padding-block:11px }
+  .hero h1 { font-size:4.65vw }
+  main { padding:30px 5vw 50px }
+  #find kbd { display:none }
+}
+@media(max-width:700px) {
+  .brand { font-size:20px; gap:6px }
+  .brand span { gap:9px; font-size:15px }
+  #find span { display:none }
+  .bar { gap:6px; padding-inline:11px }
+  #find { justify-content:center; width:36px; height:36px; padding:0; border:none; font-size:16px; background:none; color:var(--text) }
+  .hero { display:block; min-height:auto; margin:12px 0 36px }
+  .hero h1 { font-size:clamp(26px,8vw,43px); width:70%; max-width:285px }
+  .hero p { font-size:17px; max-width:100% }
+  .eyebrow { font-size:11px; margin-bottom:10px }
+  .art { position:absolute; width:44%; max-width:220px; top:-14px; right:-3vw; margin:0 }
+  .actions a { padding:9px 13px; gap:7px }
+  .paths { grid-template-columns:1fr; gap:12px; margin-bottom:36px }
+  .path { padding:17px 15px 17px 72px; position:relative; font-size:14px }
+  .badge { position:absolute; top:16px; left:15px }
+  .path strong { font-size:17px; margin:0 22px 4px 0 }
+  #overview h2,h2 { font-size:23px }
+  .tour { display:block }
+  .switch { margin:-7px 0 14px }
+  #overview figure { scroll-margin-top:90px }
+  .crumbs { margin-bottom:15px }
+  h1 + p { font-size:17px }
+  .note { padding:14px 15px 14px 41px }
+  .note > .icon { left:13px; top:17px }
+  th,td { padding:10px 6px; font-size:14px }
+  td:first-child { width:33% }
+  pre { padding:14px; font-size:13px }
+}
+
+.term { margin:0 0 22px; font:13.5px/1.65 var(--mono); padding:18px 20px; overflow:auto; background:#15121d; border:1px solid #342b47; border-radius:11px; color:#d9d1e8; white-space:pre-wrap; overflow-wrap:anywhere; scrollbar-color:#4b3f63 transparent }
+.term .cy{color:#55d2ff}.term .gr{color:#73eb96}.term .ye{color:#ffd25a}.term .or{color:#ff9646}.term .ma{color:#e182ff}.term .re{color:#ff6969}.term .bl{color:#78a0ff}.term .mu{color:#8c96a5}.term .dm{color:#5a6473}.term .wh{color:#ebf0f5}.term .b{font-weight:700}
+.terminal { margin:1.35em 0; }
+.terminal figcaption { margin:0 0 9px; color:var(--muted); font-size:14px; }
+h1.with-logo { display:flex; align-items:center; gap:16px }
+h1.with-logo img { width:60px; height:60px; flex:none; border-radius:13px; box-shadow:0 3px 10px var(--shadow) }
+
+h4 { margin:1.35em 0 .4em; font-size:16px; letter-spacing:-.01em; color:var(--ink) }
+h5 { margin:1.05em 0 .3em; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted) }
+h4 + table, h5 + table { margin-top:.45em }
+#reference h4 + table :is(th,td):first-child,
+#reference h5 + table :is(th,td):first-child { width:1%; white-space:nowrap }
+#reference h4 + table :is(th,td):nth-child(2) { width:1%; white-space:nowrap }
+#reference h4 + table :is(th,td):nth-child(3),
+#reference h5 + table :is(th,td):nth-child(2) { width:auto }
+
+
+.appendix { margin-top:3.2em; padding-top:2.2em; border-top:1px solid var(--line) }
+.appendix > .eyebrow { margin-bottom:10px }
+@media print {
+  .factory-art,#factory-motion { display:none }
+  .factory-intro { min-height:0; padding:0 }
+  .factory-intro p { width:auto; margin:0 }
+  :root { color-scheme:light }
+  body,body * { color:#111!important; background:white!important; box-shadow:none!important }
+  header,.sidebar,#outline,#pager,.permalink,.copy,.actions,.switch,.art,.skip,.crumbs,.contents { display:none!important }
+  main { padding:0 }
+  .reading,.shell,article[hidden],#overview figure[hidden] { display:block!important }
+  article { break-before:page }
+  #overview { break-before:auto }
+  pre { white-space:pre-wrap; overflow:visible; border:1px solid }
+  h2,h3 { break-after:avoid }
+  tr,figure { break-inside:avoid }
+}
+</style>
+<noscript><style>
+  #menu,#theme,#find,.sidebar,#pager { display:none }
+  article { margin-bottom:5em }
+  pre { white-space:pre-wrap }
+</style></noscript>
+</head>
+<body>
+<a class="skip" href="#content">Skip to documentation</a>
+<header>
+  <div class="bar">
+    <button id="menu" class="square" data-icon="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"></button>
+    <a class="brand" href="#overview">
+      <svg aria-hidden="true" width="33" height="33" viewBox="0 0 34 34">
+        <ellipse cx="17" cy="4.6" rx="8" ry="2.4" fill="none" stroke="#ffc27a" stroke-width="2"/>
+        <rect x="4" y="8" width="26" height="22" rx="7" fill="#7a4dff"/>
+        <rect x="8" y="13" width="18" height="12" rx="4" fill="#fffdf8"/>
+        <circle cx="13" cy="19" r="2" fill="#6d3fd1"/><circle cx="21" cy="19" r="2" fill="#6d3fd1"/>
+      </svg>
+      AGL <span>Docs</span>
+    </a>
+    <button id="find" data-icon="search" aria-label="Search documentation" aria-keyshortcuts="Control+k Meta+k /"><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <button id="theme" class="square" aria-label="Switch theme"></button>
+  </div>
+</header>
+<div class="shade"></div>
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Documentation navigation">
+    <button id="dismiss" class="square" data-icon="close" aria-label="Close navigation"></button>
+    <nav id="nav" aria-label="Chapters"></nav>
+  </aside>
+  <main id="content" tabindex="-1">
+    <div class="reading">
+      <noscript><p>This guide works as a single page. Use your browser’s Find command to search it.</p></noscript>
+
+      <article id="overview" data-group="Get started" data-title="Overview" data-symbol="book">
+        <div class="hero">
+          <div>
+            <div class="eyebrow">User guide · v0.3.0</div>
+            <h1>AGL documentation</h1>
+            <p>Another Generative Language: a minimalist agent library for Bun. Its main feature is <strong>structured, typed output</strong> from an LLM — then tools, streaming, and a <strong>Decider</strong> decision loop, all through a thin client over the <a href="#aigw">AI Gateway</a>.</p>
+            <div class="actions">
+              <a class="primary" href="#quickstart">Quickstart <span data-icon="arrow"></span></a>
+              <a href="#agent"><span data-icon="bot"></span>Tour the library</a>
+            </div>
+          </div>
+          <img class="art" src="agl-hero.png" width="805" height="782" alt="A friendly angelic AI assistant robot holding a glowing decision token.">
+        </div>
+        <h2 id="paths">Choose a workflow</h2>
+        <div class="paths">
+          <a class="path" href="#agent" data-icon="arrow">
+            <span class="badge" data-icon="bot"></span>
+            <strong>Run an Agent</strong>
+            Force a typed output schema, add tools, and hand a deterministic result back to your code.
+          </a>
+          <a class="path" href="#decider" data-icon="arrow">
+            <span class="badge" data-icon="workflow"></span>
+            <strong>Drive a Decision Loop</strong>
+            Ask a System One model typed questions, replay traces, fork branches and detect drift.
+          </a>
+          <a class="path" href="#investigator" data-icon="arrow">
+            <span class="badge" data-icon="shield"></span>
+            <strong>Demo: Investigator</strong>
+            Watch an LLM analyse evidence while a Decider follows a runbook FSM to close incidents.
+          </a>
+        </div>
+        <h2 id="two-loops">Two loops, one thin library</h2>
+        <p><strong><a href="#agent">Agent</a></strong> is the general-purpose generative loop, and <strong>structured output is its main feature</strong>. <a href="#ref-factory"><code>Agent.factory(...)</code></a> builds a model client; <a href="#ref-run"><code>agent.run({ prompt })</code></a> sends the conversation through the AI Gateway, executes any tools the model calls, and returns the raw completion — or, when an <code>output_tool</code> schema is declared, the typed structured value your deterministic code can consume directly. It is the original AGL feature for integrating a model’s judgment with deterministic code; tools, streaming, retries and retained history extend it.</p>
+        <p><strong><a href="#decider">Decider</a></strong> is the second, more advanced loop (<a href="#ref-switch"><code>agent.switch(...)</code></a>). Instead of a free-form conversation, deterministic code owns a state machine and asks a short list of typed questions; a System One model chooses among the offered options and generates no prose. Each step is cheap and auditable, and the resulting trace can be replayed with zero requests, forked to explore another branch, or checked for drift. Reach for Decider when the problem is itself a multi-step sequence of narrow decisions; reach for Agent for everything else.</p>
+        <h2 id="what-belongs">What lives where</h2>
+        <table>
+          <thead><tr><th>Belongs in</th><th>Responsibility</th></tr></thead>
+          <tbody>
+            <tr><td><strong>agl</strong></td><td>The <code>Agent</code> class, tools and the generative loop; the <code>Decider</code> decision loop and domain contract; fixtures, runbooks and the investigator benchmark.</td></tr>
+            <tr><td><strong>AI Gateway</strong></td><td>Provider routing, the model catalog, API-key storage, TLS and per-model queues. AGL sends OpenAI-shaped requests to <code>POST /v1/chat/completions</code> and <code>POST /v1/systemone</code>.</td></tr>
+          </tbody>
+        </table>
+        <h2 id="which">Which page should I open?</h2>
+        <table>
+          <thead><tr><th>Start with</th><th>Use it when…</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#quickstart">Quickstart</a></td><td>You want a working <a href="#ref-factory"><code>Agent.factory()</code></a> + <a href="#ref-run"><code>agent.run()</code></a> call in a few minutes.</td></tr>
+            <tr><td><a href="#agent">Agent</a></td><td>You need tools, streaming, retries, retained history or a typed final output tool.</td></tr>
+            <tr><td><a href="#decider">Decider</a></td><td>You need a multi-step decision loop with replay, fork and drift detection.</td></tr>
+            <tr><td><a href="#investigator">Demo: Investigator</a></td><td>You want to see an LLM and a System One decider cooperate on 10 incident snapshots.</td></tr>
+            <tr><td><a href="#aigw">AI Gateway integration</a></td><td>You are wiring AGL to a gateway or overriding <code>AIGW</code> / <code>AIGW_KEY</code>.</td></tr>
+            <tr><td><a href="#reference">API reference</a></td><td>You want the exported names, method signatures and project layout.</td></tr>
+          </tbody>
+        </table>
+        <div class="note"><strong>Design notes.</strong> The <a href="MICROAGENT.md">Microagent contract</a> explains the single-decision discipline behind focused AGL agents. The <a href="https://github.com/mikesmullin/aigw">AI Gateway repository</a> explains routing, model presets and LAN access.</div>
+      </article>
+
+      <article id="quickstart" data-group="Get started" data-title="Quickstart" data-symbol="rocket">
+        <h1>Quickstart</h1>
+        <p>AGL is a Bun library. It expects the <a href="#aigw">AI Gateway (<code>aigw</code>)</a> listening at <code>localhost:1234</code> by default; provider keys and model routing stay on the gateway. The two environment variables below are the whole configuration:</p>
+        <table>
+          <thead><tr><th>Variable</th><th>Meaning</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td><code>AIGW</code></td><td>Gateway destination, as <code>host:port</code> or a full URL. A schemeless value becomes <code>https://</code>; a trailing <code>/v1</code> is stripped.</td><td><code>localhost:1234</code></td></tr>
+            <tr><td><code>AIGW_KEY</code></td><td>Bearer token sent as <code>Authorization</code>.</td><td>none</td></tr>
+          </tbody>
+        </table>
+        <h2 id="first-structured-output">Structured output — the main feature</h2>
+        <p><strong>This is what AGL was built for.</strong> Give the model an <code>output_tool</code> schema and <a href="#ref-run"><code>agent.run()</code></a> returns a typed value your deterministic code can branch on directly. The idea comes from <a href="https://docs.pydantic.dev/">Pydantic</a> and <a href="https://ai.pydantic.dev/">Pydantic AI</a>: the model is forced to answer by calling one tool with the declared JSON-schema arguments, instead of returning prose that another layer must parse.</p>
+        <p>Before this pattern, developers tried to steer agents with long <code>SKILL.md</code> files and prompt rules. That required constant babysitting: a model could randomly lose the trail, drift from the required shape, or return a different answer each run. A structured output tool makes the contract enforceable turn after turn — reliable enough for repeatable workflows and unattended background loops beside deterministic code. You can confidently turn your attention to higher priorities while <code>Agent</code> works.</p>
+        <pre data-label="agent-structured.mjs">import Agent from 'agl-ai';
+
+const triage = await Agent.factory({
+  model: 'default',
+  system_prompt: 'Classify the customer message and report it via the required output tool.',
+  output_tool: {
+    name: 'triage',
+    description: 'Report the structured classification.',
+    parameters: {
+      category: { type: 'string', description: 'billing | bug | other' },
+      urgent: { type: 'boolean', description: 'needs immediate attention?' },
+      summary: { type: 'string', description: 'one sentence summary' },
+    },
+    required: ['category', 'urgent', 'summary'],
+  },
+});
+
+const result = await triage.run({
+  prompt: 'Card declined at checkout twice today.',
+});
+
+console.log(result);
+// => { category: 'billing', urgent: true, summary: '...' }
+
+if (result.category === 'billing' && result.urgent) {
+  // deterministic code can act on the typed result
+}</pre>
+        <p>Run it from a checkout while the gateway is up:</p>
+        <pre data-label="Shell · run the example">bun agent-structured.mjs</pre>
+        <div class="note check"><strong>Why this works unattended.</strong> AGL registers the output tool, returns its arguments as the run’s value when the model calls it, nudges the model if it answers in prose, and can ask a judge model for recovery coaching on the final turn. The model still chooses the judgment; the schema and loop enforce the shape.</div>
+        <h2 id="first-plain-text">Freeform text and lastAssistantResponse()</h2>
+        <p><a href="#ref-last-assistant"><code>Agent.lastAssistantResponse()</code></a> is a convenience for a secondary use case: when you just want the last assistant text from a freeform completion. Prefer the structured <code>output_tool</code> form above for anything deterministic code must consume.</p>
+        <pre data-label="agent-plain.mjs">import Agent from 'agl-ai';
+
+const chat = await Agent.factory({
+  model: 'default',
+  system_prompt: 'You are a concise helpful assistant.',
+});
+
+const completion = await chat.run({ prompt: 'What is 2 + 2?' });
+console.log(Agent.lastAssistantResponse(completion)); // => "4"</pre>
+        <p>Token usage fields are available on the agent after a run as <code>last_prompt_tokens</code>, <code>last_completion_tokens</code> and <code>last_total_tokens</code>.</p>
+        <h2 id="first-tool">Add a tool</h2>
+        <p><a href="#ref-tool"><code>Tool()</code></a> accepts either positional arguments or a named function carrying <code>description</code>, <code>parameters</code> and <code>required</code>. Handlers receive <code>(ctx, args)</code>, where <code>ctx</code> is the object passed to <a href="#ref-run"><code>run()</code></a>.</p>
+        <pre data-label="agent-tool.mjs">import Agent from 'agl-ai';
+
+const agent = await Agent.factory({
+  model: 'default',
+  system_prompt: 'Use the weather tool when asked about weather.',
+  parallel_tools: true,
+});
+
+agent.Tool('weather', 'Look up current weather', {
+  city: { type: 'string' },
+}, ['city'], async (ctx, { city }) => `${city}: sunny, 22C`);
+
+const result = await agent.run({ prompt: 'Weather in Paris?' });
+console.log(Agent.lastAssistantResponse(result));</pre>
+        <h2 id="first-decision">Run the investigator demo</h2>
+        <p>The repository includes a combined Agent + Decider benchmark. Each run chooses a random incident snapshot; set <code>INCIDENT</code> to pin one. See the <a href="#investigator">Demo: Investigator</a> page for the basic invocation, fixtures, runbooks and a full sample terminal output.</p>
+      </article>
+
+      <article id="agent" data-group="The library" data-title="Agent" data-symbol="bot">
+        <h1>Agent</h1>
+        <p><code>Agent</code> is the public entry point. Construct one with <a href="#ref-factory"><code>Agent.factory()</code></a>, register tools with <a href="#ref-tool"><code>agent.Tool()</code></a>, then call <a href="#ref-run"><code>agent.run()</code></a>. The model decides what to do; AGL executes tools and returns the final completion.</p>
+        <figure>
+          <img class="diagram" src="agl-agent-flow.png" width="1536" height="1024" loading="lazy" alt="Approachable technical diagram of Agent.run(): Agent.factory builds an agent with prompt, tools, context window and output schema; requests go to the AI Gateway; the model may call tools which execute and return results; the loop ends with a final answer.">
+          <figcaption>Requests travel to the <strong>AI Gateway</strong> (<code>aigw</code>). A run can spend several turns in the model ↔ tool loop; <code>max_turns</code> caps the rounds, and an <code>output_tool</code> turns one specific tool call into the run’s final result.</figcaption>
+        </figure>
+        <h2 id="structured-output">Structured output is the main feature</h2>
+        <p>AGL began over a year ago as a minimalist, dependency-free clone of <a href="https://ai.pydantic.dev/">Pydantic AI</a>. The central idea — <em>structured output</em> — came from <a href="https://docs.pydantic.dev/">Pydantic</a>: an agent’s final answer is a call to a typed output tool, not a block of prose hoping to be parsed later. The tool’s JSON schema declares the fields; the model is required to fill them; <a href="#ref-run"><code>agent.run()</code></a> returns the typed object directly.</p>
+        <p>That constraint is what makes an Agent usable beside deterministic code. Prompt-only approaches (long <code>SKILL.md</code> files, formatting instructions, “reply with JSON”) drifted constantly and needed babysitting; a model could lose the trail mid-loop or return a different shape each run. With <code>output_tool</code>, AGL enforces the contract on every turn, nudges a prose-only answer, and can call a judge model for recovery coaching on the last turn. Repeat workflows and unattended background loops become reliable enough to trust.</p>
+        <div class="note check"><strong>Prefer structured output; treat text as secondary.</strong> Use <a href="#ref-last-assistant"><code>Agent.lastAssistantResponse()</code></a> for quick conversational output. For anything deterministic code will branch on, define an <code>output_tool</code> — see the <a href="#first-structured-output">Quickstart example</a>.</div>
+        <h2 id="factory-options">Agent.factory() options</h2>
+        <table>
+          <thead><tr><th>Option</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td><code>model</code></td><td>Gateway model spec passed through verbatim: <code>default</code>, <code>local:&lt;alias&gt;</code>, or <code>&lt;provider&gt;:&lt;alias&gt;</code>. Defaults to <code>default</code>.</td></tr>
+            <tr><td><code>decision_model</code></td><td>System One model for <a href="#ref-switch"><code>agent.switch()</code></a>, e.g. <code>local:h2o-lightning-4b</code>.</td></tr>
+            <tr><td><code>system_prompt</code>, <code>locals</code></td><td>System prompt. With a plain-object <code>locals</code>, it is compiled with the Handlebars-like mini template engine at factory time.</td></tr>
+            <tr><td><code>output_tool</code></td><td>Final-output tool spec: <code>{ name?, description?, parameters?, required?, type?, fn? }</code>. The run returns the output tool’s value.</td></tr>
+            <tr><td><code>tool_choice</code></td><td>Forwarded <code>tool_choice</code> value.</td></tr>
+            <tr><td><code>parallel_tools</code></td><td>Run multiple tool calls from one turn concurrently (default <code>false</code>).</td></tr>
+            <tr><td><code>reasoning_effort</code></td><td>Reasoning effort hint sent when present.</td></tr>
+            <tr><td><code>max_tokens</code>, <code>temperature</code></td><td>Sampling and length controls.</td></tr>
+            <tr><td><code>chat_template_kwargs</code></td><td>Extra chat template keyword arguments.</td></tr>
+            <tr><td><code>stream</code>, <code>on_delta</code></td><td>Enable SSE streaming and receive <code>(text, { channel })</code> where <code>channel</code> is <code>content</code> or <code>reasoning</code>.</td></tr>
+            <tr><td><code>retain_history</code></td><td>Keep the persistent context window across runs (default <code>false</code>).</td></tr>
+            <tr><td><code>max_turns</code></td><td>Maximum provider rounds per run (default <code>5</code>).</td></tr>
+            <tr><td><code>retries</code></td><td>Extra retry attempts beyond the first. Default retry policy uses 5 attempts, 1s exponential backoff up to 30s, 180s timeout.</td></tr>
+            <tr><td><code>timeout_ms</code></td><td>Per-request timeout in milliseconds (disabled while streaming).</td></tr>
+            <tr><td><code>base_url</code>, <code>api_key</code>, <code>ca_file</code></td><td>Per-agent overrides for the gateway destination, bearer key and HTTPS CA bundle.</td></tr>
+          </tbody>
+        </table>
+        <h2 id="tools">Tools</h2>
+        <p><a href="#ref-tool"><code>Tool(name, description, properties, required, fn)</code></a> validates the name, handler and limit (256 tools by default), then registers a JSON-schema function tool. Tool handlers may return a string, an array or any JSON-serialisable value. Unknown names and invalid JSON arguments are reported back to the model as tool errors so it can recover.</p>
+        <pre data-label="Tool signatures">agent.Tool('search', 'Search the catalog', {
+  query: { type: 'string' },
+}, ['query'], async (ctx, { query }) => {
+  return JSON.stringify({ hits: ctx.docs.filter(d => d.includes(query)) });
+});
+
+// Or pass a named function carrying its own schema:
+// fn.description / fn.parameters / fn.required  (name = fn.name)
+agent.Tool(myNamedTool);</pre>
+        <h2 id="run">run() and output tools</h2>
+        <p><a href="#ref-run"><code>agent.run({ prompt, skip_user_append?, user_id?, ...ctx })</code></a> appends the prompt to retained history when configured, passes any extra <code>ctx</code> fields to tool handlers, and runs the model/tool loop. <strong>With an <code>output_tool</code></strong>, the run returns the typed arguments of that tool call directly: AGL registers the schema, returns its value when the model calls it, nudges the model when it answers in prose, and can ask a judge model for recovery coaching on the last possible turn. Without an <code>output_tool</code>, it returns the raw provider completion object (freeform text; see <a href="#ref-last-assistant"><code>lastAssistantResponse()</code></a>).</p>
+        <pre data-label="Typed output tool">const agent = await Agent.factory({
+  model: 'default',
+  output_tool: {
+    type: 'boolean',
+    parameters: {
+      answer: { type: 'boolean', description: 'was the request satisfied?' },
+      summary: { type: 'string', description: 'short reason' },
+    },
+    required: ['answer', 'summary'],
+  },
+  parallel_tools: true,
+});
+
+const out = await agent.run({ prompt: 'Is the light on?', lightOn: true });
+// out => { answer: ..., summary: ... }</pre>
+        <h2 id="streaming">Streaming and reasoning channels</h2>
+        <pre data-label="Streaming deltas">const agent = await Agent.factory({
+  model: 'default',
+  stream: true,
+  on_delta: (text, { channel }) => {
+    if (channel === 'reasoning') process.stderr.write(text);
+    else process.stdout.write(text);
+  },
+});
+
+await agent.run({ prompt: 'Think briefly, then answer in one word.' });</pre>
+        <p>The SSE assembler handles the reasoning alias chain (<code>reasoning_content</code>, <code>reasoning</code>, <code>reasoning_text</code>, <code>thinking</code>), indexed tool-call fragments, trailing usage and <code>[DONE]</code>.</p>
+        <h2 id="history">Retained history and context rows</h2>
+        <p>With <code>retain_history: true</code>, <a href="#ref-history"><code>agent.history</code></a> exposes the context window rows. Rows have <code>visible</code>, <code>id</code>, <code>role</code> and <code>content</code>; <a href="#ref-messages"><code>messagesForProvider()</code></a> builds the provider messages, hiding invisible rows and merging consecutive tool-call-only assistant rows. Use <a href="#ref-push-context"><code>pushContext(item)</code></a>, <a href="#ref-set-visible"><code>setContextVisible(id, visible)</code></a>, <a href="#ref-clear-history"><code>clearHistory()</code></a> and <a href="#ref-enqueue"><code>enqueueUserAfterTools(content)</code></a> for harness integration.</p>
+        <h2 id="abort-retry">Abort, retry and timeouts</h2>
+        <p><a href="#ref-abort"><code>agent.abort(reason)</code></a> aborts an in-flight run; the run rejects with an <code>AbortError</code>. Retries are applied around gateway calls with exponential backoff and jitter; <code>retries</code> on the factory adds attempts, and <code>timeout_ms</code> sets a per-call limit. Network errors, 408/409/425/429 and 5xx responses are retryable; user aborts are not.</p>
+      </article>
+
+      <article id="decider" data-group="The library" data-title="Decider" data-symbol="workflow">
+        <h1>Decider</h1>
+        <p><a href="#ref-switch"><code>Agent.switch()</code></a> is the inverse of <a href="#ref-run"><code>run()</code></a>: deterministic code owns the state and offers a short list of typed questions; a System One model chooses among the offered options and generates no prose. Each step is cheap (prefill only), structured by construction and auditable. A recorded trace can be replayed with zero requests, forked to explore another branch, or checked for drift when the domain changes.</p>
+        <figure>
+          <img class="diagram" src="agl-decider-flow.png" width="1536" height="1024" loading="lazy" alt="Detective robot illustrating the Decider flow: assess, pick_source, systemtwo analyze, diagnose, mitigate, verify, comms, close, with a feedback loop from verify to mitigate and a trace strip for replay, fork and drift.">
+          <figcaption>The <a href="#investigator">investigator benchmark</a> uses this exact FSM shape: simple states and guarded transitions navigate a realistic incident-response path.</figcaption>
+        </figure>
+        <h2 id="decider-domain">Define a domain</h2>
+        <pre data-label="Decider usage">import Agent, { pick } from 'agl-ai';
+
+const domain = {
+  name: 'triage',
+  version: '0.1.0',
+  limits: { steps: 8 },
+  initial: ({ ticket }) => ({ ticket, seen: [], node: 'choose' }),
+  questions: (s) => {
+    if (s.node === null) return {};
+    return {
+      choose: pick([
+        { key: 'logs', text: 'Read the logs' },
+        { key: 'metrics', text: 'Read the metrics' },
+      ], { instructions: 'Which source should I inspect next?' }),
+    };
+  },
+  transition: (s, a) => ({ ...s, seen: [...s.seen, a.choose.choice], node: null }),
+  view: (s) => ({ ticket: s.ticket, seen: s.seen }),
+};
+
+const agent = await Agent.factory({ decision_model: 'local:h2o-lightning-4b' });
+const out = await agent.switch({
+  domain,
+  input: { ticket: 'Card declined at checkout' },
+  trace: './runs/t1.jsonl',
+});
+// out => { state, answers, trace, steps, ended, usage }</pre>
+        <p><code>Decider</code> is also importable directly via <code>import { Decider } from 'agl-ai'</code>: <a href="#ref-decider-constructor"><code>new Decider({ domain, decide, describe, bool_threshold, signal })</code></a><a href="#ref-decider-run"><code>.run({ input, state, replay, fork })</code></a>. Domain hooks <code>questions()</code> and <code>transition()</code> may be synchronous or async — the investigator uses an async transition to call an LLM between decisions.</p>
+        <h2 id="decider-contract">Domain contract</h2>
+        <table>
+          <thead><tr><th>Hook</th><th>Responsibility</th></tr></thead>
+          <tbody>
+            <tr><td><code>name</code>, <code>version</code></td><td>Recorded in the trace metadata row.</td></tr>
+            <tr><td><code>limits.steps</code></td><td>Maximum loop iterations (default <code>20</code>).</td></tr>
+            <tr><td><code>initial(input)</code></td><td>Starts state for a fresh run. May be omitted; <code>input</code> is used when absent.</td></tr>
+            <tr><td><code>questions(state)</code></td><td>Returns a map <code>questionId → question</code>; an empty map ends the run.</td></tr>
+            <tr><td><code>transition(state, answers)</code></td><td>Returns the next state, or throws to mark the run <code>failed</code>. Returning <code>undefined</code> also fails.</td></tr>
+            <tr><td><code>view(state)</code></td><td>What the model sees; defaults to the whole state.</td></tr>
+          </tbody>
+        </table>
+        <h2 id="decider-questions">Questions and answers</h2>
+        <table>
+          <thead><tr><th>Question</th><th>Answer fields</th></tr></thead>
+          <tbody>
+            <tr><td><code>{ type: 'choice', instructions, criteria: { key: desc } }</code></td><td><code>{ choice, probabilities, probability, confidence, option?, source }</code>; <code>pick()</code> builds a choice from <code>{ key, text, priority? }</code> options and returns the selected option object as <code>option</code>.</td></tr>
+            <tr><td><code>{ type: 'score', instructions, criteria: [lowest, …, highest] }</code></td><td><code>{ score, legend, probabilities, confidence, source }</code></td></tr>
+            <tr><td><code>{ type: 'noul' }</code> (alias <code>bool</code>)</td><td><code>{ noul, value, bool_threshold, source }</code>: raw probability plus the boolean derived at <code>bool_threshold</code> (default <code>0.5</code>).</td></tr>
+          </tbody>
+        </table>
+        <p>Every answer carries <code>source</code>: <code>systemone</code> for a measured decision or <code>trace</code> for a replayed answer. Confidence is a 0–1 spread measure, not a probability of correctness; probabilities are measured under the decision server’s own calibration caveat.</p>
+        <h2 id="trace">Trace, replay, fork and drift</h2>
+        <p>A trace is JSONL: a <code>meta</code> row, one <code>step</code> row per decision (state, view, questions, answers and live elapsed <code>ms</code>), optional <code>drift</code>/<code>error</code> rows, and an <code>end</code> row with <code>ended</code> (<code>done</code>, <code>step limit</code>, <code>failed</code>, <code>drift</code>, <code>aborted</code>, <code>trace exhausted</code>).</p>
+        <pre data-label="Replay and fork">// No decision endpoint needed — zero requests:
+await agent.switch({ domain, replay: './runs/t1.jsonl' });
+await agent.switch({ domain, replay: jsonlString });
+await agent.switch({ domain, replay: trace, fork: 3 }); // replay 3, then live</pre>
+        <p>Replay re-runs <code>questions()</code> and <code>transition()</code> from each recorded state and checks that the recorded question set still matches; if the domain changed since the trace was written, the run ends <code>drift</code> and records expected versus actual questions.</p>
+        <div class="note check"><strong>Where the power comes from.</strong> Guards in <code>transition()</code> can continue, backtrack, escalate or halt. Simple state rules become a specialist investigator: a few lines in <code>demo/investigator.mjs</code> navigate a changing diagnostic path, retry a failed SOP and stop at a clean conclusion.</div>
+      </article>
+
+      <article id="investigator" data-group="Benchmark" data-title="Demo: Investigator" data-symbol="shield">
+        <h1>Demo: Investigator</h1>
+        <p><code>demo/investigator.mjs</code> is a combined AGL Agent + Decider demo. Each run picks a random incident snapshot from <code>demo/fixtures/incidents/</code> (set <code>INCIDENT=INC-2047</code> to pin one), loads its markdown runbook and the GNOC severity rubric, and walks the incident-response FSM to a conclusion.</p>
+        <h2 id="pipeline">The two-model pipeline</h2>
+        <ol>
+          <li><strong>assess</strong> — the decider classifies severity from the impact using <code>demo/fixtures/severity-rubric.md</code> (SEV1–SEV5).</li>
+          <li><strong>pick_source</strong> — the decider chooses which evidence source to inspect (logs, metrics, traces or recent changes). The evidence is revealed after the decision, then a System Two <a href="#ref-run"><code>Agent.run()</code></a> call reads the evidence + runbook and returns structured JSON <code>{ summary, possible_causes }</code> via an output tool.</li>
+          <li><strong>diagnose</strong> — the decider chooses a root cause from the LLM’s <code>possible_causes</code> (or <code>unknown</code> to go back for more evidence).</li>
+          <li><strong>mitigate</strong> — the decider chooses an SOP from the runbook. A tiny simulated environment records whether the runbook’s known-good SOP was applied; wrong SOPs leave the system degraded.</li>
+          <li><strong>verify</strong> — the decider chooses a recovery check; a failed check loops back to <code>mitigate</code> with already-tried SOPs excluded, so the investigator can recover by trying the next one.</li>
+          <li><strong>comms → close</strong> — the decider follows the communication policy (status update + on-call notification + runbook/documentation update) and schedules a blameless postmortem.</li>
+        </ol>
+        <h2 id="fixtures">Fixtures and runbooks</h2>
+        <table>
+          <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+          <tbody>
+            <tr><td><code>demo/fixtures/incidents/*.json</code></td><td>10 incident snapshots: id, service, impact, timeline, evidence per source, checks, policy and expected outcome.</td></tr>
+            <tr><td><code>demo/fixtures/runbooks/*.md</code></td><td>One runbook per incident with Background, Troubleshooting Guide (TSG) table (Likely Causes / Known-Good Remediations) and numbered SOPs with risk/re-entrant notes.</td></tr>
+            <tr><td><code>demo/fixtures/severity-rubric.md</code></td><td>GNOC SEV1–SEV5 criteria used by <code>assess</code>.</td></tr>
+            <tr><td><code>demo/libs/*.mjs</code></td><td>Fixture selection, runbook/rubric parsing, LLM analysis, simulated environment, state factory and terminal rendering.</td></tr>
+          </tbody>
+        </table>
+        <h2 id="investigator-run">Run it</h2>
+        <pre data-label="Shell · investigator">cd /workspace/agl
+bun demo/investigator.mjs
+# pin one incident:
+INCIDENT=INC-2047 bun demo/investigator.mjs</pre>
+        <p>Environment overrides: <code>LLM_MODEL</code> (default <code>default</code>) for the System Two analyser, <code>DECISION_MODEL</code> (default <code>local:h2o-lightning-4b</code>) for the System One decider. Both names must be routable by the AI Gateway (<code>aigw</code>).</p>
+        <figure class="terminal">
+          <figcaption>Sample output · <code>INCIDENT=INC-2047 bun demo/investigator.mjs</code> — full run with 24-bit colour and emoji.</figcaption>
+          <pre class="term"><span class="cy b">  INVESTIGATOR — agl + decider incident response benchmark</span>
+<span class="dm">  ────────────────────────────────────────────────────────────</span>
+<span class="cy">  🧭</span> <span class="mu">incident</span> <span class="wh b">INC-2047 — Log volume full halts ingestion</span>
+<span class="cy">  🛰️</span>  <span class="mu">service</span> <span class="wh">log-collector</span>
+<span class="cy">  💥</span> <span class="mu">impact</span> <span class="wh">Log ingestion paused across one cluster; audit logs being dropped.</span>
+
+<span class="ye">  🚨 step 0</span> <span class="dm">· systemone · question: assess</span>
+     <span class="dm">incident</span> <span class="wh">INC-2047</span>  <span class="dm">· node</span> <span class="cy b">assess</span>  <span class="dm">· severity</span> <span class="dm">∅</span>  <span class="dm">· seen</span> <span class="ye">[]</span>
+     <span class="cy">📋</span> <span class="mu">severity rubric</span> <span class="dm">(GNOC)</span>
+       • <span class="ye">SEV1</span> — Widespread outage, data loss, or critical customer-facing flow unavailable
+       • <span class="ye">SEV2</span> — Significant degradation for a subset of users or one region
+       • <span class="ye">SEV3</span> — Minor/localized degradation, low customer impact
+     <span class="gr b">assess → sev2</span>
+      👉 <span class="gr">sev2</span>  <span class="gr">█████████████████░░░░░</span>  <span class="mu">75.5%</span>
+         <span class="dm">sev1 </span>  <span class="bl">███░░░░░░░░░░░░░░░░░░░</span>  <span class="mu">13.1%</span>
+         <span class="dm">sev3 </span>  <span class="bl">██░░░░░░░░░░░░░░░░░░░░</span>  <span class="mu">10.5%</span>
+      <span class="dm">confidence</span> <span class="ye">0.694</span>  <span class="cy">⏱️ 86ms</span>
+
+<span class="ye">  🔎 step 1</span> <span class="dm">· systemone · question: pick_source</span>
+     <span class="dm">incident</span> <span class="wh">INC-2047</span>  <span class="dm">· node</span> <span class="cy b">pick_source</span>  <span class="dm">· severity</span> <span class="re b">sev2</span>
+     <span class="gr b">pick_source → logs</span>
+      👉 <span class="gr">logs</span>   <span class="gr">███████████████████░░░</span>  <span class="mu">59.8%</span>
+         <span class="dm">changes</span> <span class="bl">██████████░░░░░░░░░░░░</span>  <span class="mu">34.5%</span>
+         <span class="dm">metrics</span> <span class="bl">█░░░░░░░░░░░░░░░░░░░░░</span>  <span class="mu"> 3.2%</span>
+      <span class="dm">confidence</span> <span class="ye">0.498</span>  <span class="cy">⏱️ 64ms</span>
+     <span class="cy">🔬</span> <span class="mu">evidence[logs]</span> <span class="cy">log-collector: write /var/log/app.log: no space left on device; debug lines flooding</span>
+
+<span class="ye">  🤖 systemtwo</span> <span class="dm">· analyze evidence · default · 638ms</span>
+     <span class="bl">🤖</span> <span class="mu">analysis</span> <span class="bl">Evidence shows fleet-wide debug verbosity enabled at 08:00Z, log volume hit 100%
+       (node_fs_avail=0%) by 08:08Z, and the collector is failing writes with ENOSPC and a 100% drop rate.</span>
+     <span class="ma">📋</span> <span class="mu">possible_causes</span> <span class="dm">(llm from runbook)</span>
+       • <span class="ma">disk_full</span> — Log volume full after debug verbosity enabled; debug lines flooded /var/log/app.log
+
+<span class="ye">  🧠 step 2</span> <span class="dm">· systemone · question: diagnose</span>
+     <span class="gr b">diagnose → disk_full</span>
+      👉 <span class="gr">disk_full</span>  <span class="gr">██████████████████████</span>  <span class="mu">97.2%</span>
+         <span class="dm">unknown </span>  <span class="bl">█░░░░░░░░░░░░░░░░░░░░░</span>  <span class="mu"> 2.8%</span>
+      <span class="dm">confidence</span> <span class="ye">0.945</span>  <span class="cy">⏱️ 84ms</span>
+
+<span class="ye">  🛠️  step 3</span> <span class="dm">· systemone · question: mitigate</span>
+     <span class="gr">📖</span> <span class="mu">runbook</span> <span class="wh">inc-2047.md SOPs</span>
+       • <span class="gr">free_disk</span> — Compress/rotate old logs and expand the log volume
+         <span class="dm">risk:</span> <span class="or">Medium risk: compresses/rotates old logs; re-entrant safe.</span>
+       • <span class="gr">rollback_deploy</span> — Roll back the last deploy
+         <span class="dm">risk:</span> <span class="or">Medium risk: may disconnect in-flight requests; re-entrant safe.</span>
+     <span class="gr b">mitigate → free_disk</span>
+      👉 <span class="gr">free_disk</span>  <span class="gr">██████████████████████</span>  <span class="mu">97.7%</span>
+         <span class="dm">restore_dns </span> <span class="bl">░░░░░░░░░░░░░░░░░░░░░░</span>  <span class="mu"> 0.8%</span>
+      <span class="dm">confidence</span> <span class="ye">0.971</span>  <span class="cy">⏱️ 85ms</span>
+
+<span class="ye">  ✅ step 4</span> <span class="dm">· systemone · question: verify</span>
+     <span class="gr">✅</span> <span class="mu">recovery checks</span>
+       • <span class="gr">disk</span> — node_fs_avail &gt; 20% and log_drop_rate &lt; 1%
+       • <span class="gr">5xx</span> — checkout_5xx &lt; 1% for 5 minutes
+     <span class="gr b">verify → disk</span>
+      👉 <span class="gr">disk</span>  <span class="gr">██████████████████████</span>  <span class="mu">98.0%</span>
+      <span class="dm">confidence</span> <span class="ye">0.969</span>  <span class="cy">⏱️ 77ms</span>
+     <span class="gr">🌡️</span> <span class="mu">simulated environment:</span> <span class="gr">healthy — check passed: node_fs_avail &gt; 20% and log_drop_rate &lt; 1%</span>
+
+<span class="ye">  📣 step 5</span> <span class="dm">· systemone · question: comms</span>
+     <span class="gr b">comms → status</span>
+      👉 <span class="gr">status</span>  <span class="gr">█████████████████████░</span>  <span class="mu">90.5%</span>
+      <span class="dm">confidence</span> <span class="ye">0.858</span> <span class="cy">⏱️ 77ms</span>
+     <span class="ye">📜</span> <span class="mu">policy</span> <span class="ye">SEV1/SEV2 incidents require a status-page update and on-call channel notification within 15 minutes, update the runbook/documentation, and schedule a blameless postmortem.</span>
+
+<span class="ye">  🏁 step 6</span> <span class="dm">· systemone · question: close</span>
+     <span class="gr b">close → postmortem</span>
+      👉 <span class="gr">postmortem</span>  <span class="gr">█████████████████████░</span>  <span class="mu">93.9%</span>
+      <span class="dm">confidence</span> <span class="ye">0.878</span> <span class="cy">⏱️ 76ms</span>
+
+<span class="gr b">  🏁 ended: done  steps: 7  usage: in 7942 / out 0 / req 7</span>
+<span class="mu">  final state:</span> <span class="wh">incident INC-2047 · severity sev2 · seen [logs] · root_cause disk_full · action free_disk · healthy true · check disk · comm status · closeout postmortem</span>
+<span class="gr">  ✅ expected outcome matched (severity, root_cause, action, check, comm, closeout)</span></pre>
+        </figure>
+        <section class="appendix" id="appendix">
+          <div class="eyebrow">Appendix</div>
+          <p>This setup is shaped like a real benchmark that could be used to train an agent. Each incident snapshot carries the evidence, runbook, choices and expected outcome needed to score whether the decider selected the right severity, root cause, SOP, recovery check and close-out. Run the same Decider over a corpus of real past incidents and runbooks, score its decisions, and feed the misses back into the runbooks, candidate causes and rubric: the corpus is recursively refined and the agent improves with it, in a recursive self-improvement (RSI) loop toward high competency. The Decider structure never has to change — it is only the data that grows richer, and that is where the emerging complexity lives.</p>
+          <h2 id="fixtures-incidents">Fixtures: Incidents</h2>
+          <table>
+            <thead><tr><th>Incident</th><th>Scenario</th></tr></thead>
+            <tbody>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2041.json"><code>INC-2041</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2042.json"><code>INC-2042</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2043.json"><code>INC-2043</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2044.json"><code>INC-2044</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2045.json"><code>INC-2045</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2046.json"><code>INC-2046</code></a></td><td>Order queue poison message backlog</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2047.json"><code>INC-2047</code></a></td><td>Log volume full halts ingestion</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2048.json"><code>INC-2048</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2049.json"><code>INC-2049</code></a></td><td>Payment provider upstream 503 outage</td></tr>
+            <tr><td><a href="../demo/fixtures/incidents/inc-2050.json"><code>INC-2050</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
+            </tbody>
+          </table>
+          <h2 id="fixtures-runbooks">Fixtures: Runbooks</h2>
+          <table>
+            <thead><tr><th>Runbook</th><th>Scenario</th></tr></thead>
+            <tbody>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2041.md"><code>inc-2041.md</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2042.md"><code>inc-2042.md</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2043.md"><code>inc-2043.md</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2044.md"><code>inc-2044.md</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2045.md"><code>inc-2045.md</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2046.md"><code>inc-2046.md</code></a></td><td>Order queue poison message backlog</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2047.md"><code>inc-2047.md</code></a></td><td>Log volume full halts ingestion</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2048.md"><code>inc-2048.md</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2049.md"><code>inc-2049.md</code></a></td><td>Payment provider upstream 503 outage</td></tr>
+            <tr><td><a href="../demo/fixtures/runbooks/inc-2050.md"><code>inc-2050.md</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </article>
+
+      <article id="aigw" data-group="Integration" data-title="AI Gateway" data-symbol="git-fork">
+        <h1 class="with-logo"><img src="aigw.png" width="60" height="60" alt="AI Gateway logo">AI Gateway</h1>
+        <p>AGL is a thin client over the <a href="https://github.com/mikesmullin/aigw">AI Gateway (<code>aigw</code>)</a>. Provider routing, the model catalog and API-key storage live on the gateway; AGL sends OpenAI-shaped requests and stores no provider map. A bare model id (or omitted <code>model</code>) becomes the bare word <code>default</code>, which the AI Gateway resolves to its own default model.</p>
+        <h2 id="gateway-config">Destination and credentials</h2>
+        <pre data-label="Shell · environment">AIGW=localhost:1234          # default; host:port or full URL
+AIGW_KEY=...                 # default: none (loopback/no-key peers)
+bun src/agents/home.mjs turn off desk light</pre>
+        <p>A schemeless <code>AIGW</code> is prefixed with <code>https://</code>; a trailing slash and trailing <code>/v1</code> are stripped. For HTTPS, hostname verification is relaxed so a <code>localhost</code> destination works with a certificate that names an IP or another hostname; the certificate chain is still verified against the system trust store. Pass <code>ca_file</code> (or a per-agent <code>ca_file</code> factory option) to trust a specific CA.</p>
+        <h2 id="gateway-endpoints">Endpoints used</h2>
+        <table>
+          <thead><tr><th>AGL call</th><th>Gateway endpoint</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#ref-run"><code>Agent.run()</code></a> / <code>inference()</code></td><td><code>POST /v1/chat/completions</code> (blocking or SSE streaming)</td></tr>
+            <tr><td><a href="#ref-switch"><code>Agent.switch()</code></a> / <code>decisions()</code></td><td><code>POST /v1/systemone</code> with <code>{ state, questions, model?, files? }</code></td></tr>
+          </tbody>
+        </table>
+        <h2 id="gateway-overrides">Per-agent overrides</h2>
+        <p>Pass <code>base_url</code>, <code>api_key</code> or <code>ca_file</code> to <a href="#ref-factory"><code>Agent.factory()</code></a> to override <code>AIGW</code> / <code>AIGW_KEY</code> for one agent. These override the environment rather than reading any provider configuration file. AGL also exports <code>aigwUrl()</code>, <code>aigwKey()</code>, <code>inference()</code> and <code>decisions()</code> for direct gateway calls.</p>
+        <div class="note warn"><strong>Removed provider map.</strong> AGL no longer reads <code>~/.config/agl/config.yaml</code> provider entries, provider modules, endpoint maps, context-window lookups or stored provider API keys. Configure models and credentials in the AI Gateway; use model strings such as <code>default</code>, <code>local:&lt;alias&gt;</code>, or <code>&lt;provider&gt;:&lt;alias&gt;</code>.</div>
+        <h2 id="gateway-errors">Errors and retries</h2>
+        <p>Gateway errors surface as <code>Error</code> objects with <code>status</code> and <code>body</code> properties; 408, 409, 425, 429 and 5xx responses and common network codes are retryable. Abort errors are never retried. See <a href="#abort-retry">abort and retry</a>.</p>
+      </article>
+
+      <article id="reference" data-group="Reference" data-title="API reference" data-symbol="book">
+        <h1>API reference</h1>
+        <p><code>agl-ai</code> v0.3.0 exports the default <code>Agent</code> class plus the <code>Decider</code> class, helpers and gateway functions. The package entry point is <code>src/agent.mjs</code>.</p>
+        <h2 id="ref-exports">Module exports</h2>
+        <table>
+          <thead><tr><th>Export</th><th>Kind</th></tr></thead>
+          <tbody>
+            <tr><td><code>Agent</code> (default)</td><td>Class with <code>factory()</code>, <code>run()</code>, <code>Tool()</code>, <code>switch()</code>, <code>abort()</code>, history helpers and <code>lastAssistantResponse()</code>.</td></tr>
+            <tr><td><code>Decider</code></td><td>Decision-loop class from <code>src/decider.mjs</code>; <code>new Decider({ domain, decide, describe, bool_threshold, signal }).run({ input, state, replay, fork })</code>.</td></tr>
+            <tr><td><code>pick</code></td><td>Helper turning a list of <code>{ key, text, priority? }</code> options into a <code>choice</code> question.</td></tr>
+            <tr><td><code>formatTrace</code>, <code>parseTrace</code></td><td>Serialize/parse JSONL trace rows.</td></tr>
+            <tr><td><code>aigwUrl</code>, <code>aigwKey</code></td><td>Resolve the configured gateway URL and bearer key.</td></tr>
+            <tr><td><code>inference</code>, <code>decisions</code></td><td>Direct gateway calls for chat completions and <code>/v1/systemone</code>.</td></tr>
+            <tr><td><code>withProviderRetry</code>, <code>isRetryableProviderError</code>, <code>abortError</code></td><td>Retry policy and abort-error helpers.</td></tr>
+          </tbody>
+        </table>
+<h2 id="ref-agent">Agent methods</h2>
+
+<h3 id="ref-factory">factory(options)</h3>
+<p>Construct a configured <code>Agent</code> instance. All options are optional; <code>model</code> defaults to <code>default</code>.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>options</td><td>object</td><td>Optional configuration object — see <a href="#factory-options">Agent.factory() options</a> for every field.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Agent</code></td><td>A configured agent instance.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Error</code></td><td>Invalid <code>system_prompt</code> template or an invalid <code>output_tool</code> registration (name, handler or tool limit).</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-tool">Tool(...)</h3>
+<p>Register a function tool on the agent. Accepts positional arguments or a named handler function carrying its own schema.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>name</td><td><code>string | function</code></td><td>Tool name, or a named handler function. When a function is passed, <code>name = fn.name</code> and <code>description</code>/<code>parameters</code>/<code>required</code> are read from properties on the function.</td></tr>
+<tr><td>description</td><td><code>string</code></td><td>Human-readable tool description shown to the model.</td></tr>
+<tr><td>properties</td><td><code>object</code></td><td>JSON Schema properties object for the tool parameters.</td></tr>
+<tr><td>required</td><td><code>string[]</code></td><td>Names of required properties.</td></tr>
+<tr><td>fn</td><td><code>(ctx, args) =&gt; any</code></td><td>Async or sync handler. <code>ctx</code> is the object passed to <code>run()</code>; string/array results are returned verbatim, other values are JSON-stringified.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>void</code></td><td>The tool is stored in <code>agent.tools</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Error</code></td><td><code>Tool: first argument must be a name string or a named function</code></td></tr>
+<tr><td><code>Error</code></td><td><code>Tool &lt;name&gt;: handler is not a function</code></td></tr>
+<tr><td><code>Error</code></td><td><code>max_tools must be a positive integer</code></td></tr>
+<tr><td><code>Error</code></td><td><code>Tool limit exceeded: maximum N tools allowed</code></td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-run">run(args)</h3>
+<p>Run the generative model/tool loop for one prompt. Returns the provider completion, or the typed output-tool value when <code>output_tool</code> is configured.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>args.prompt</td><td><code>string</code></td><td>User prompt to send.</td></tr>
+<tr><td>args.skip_user_append</td><td><code>boolean?</code></td><td>When <code>retain_history</code> is true, do not append the prompt to the context window (default <code>false</code>).</td></tr>
+<tr><td>args.user_id</td><td><code>string?</code></td><td>Optional id assigned to the retained user row when the prompt is appended.</td></tr>
+<tr><td>...ctx</td><td><code>any</code></td><td>Any extra fields are captured as <code>ctx</code> and passed to tool handlers.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object | any</code></td><td>Provider completion object, or the typed arguments of the output tool when configured. Token counts are stored as <code>last_prompt_tokens</code>, <code>last_completion_tokens</code> and <code>last_total_tokens</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>AbortError</code></td><td>The run was aborted via <code>abort()</code> or an abort signal.</td></tr>
+<tr><td><code>Error</code></td><td><code>agent exceeded max_turns=…</code> or <code>agent failed to call output tool …</code></td></tr>
+<tr><td><code>Error</code></td><td>Gateway/request errors with <code>status</code> and <code>body</code> properties.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-abort">abort(reason)</h3>
+<p>Request cancellation of an in-flight <code>run()</code>.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>reason</td><td><code>string?</code></td><td>Abort message attached to the rejection (default <code>'aborted'</code>).</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>void</code></td><td>No return value; the active run rejects with an <code>AbortError</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-switch">switch(options)</h3>
+<p>Run the System One decision loop using the configured <code>decision_model</code>. Supports live runs, replay (no endpoint) and fork.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>options.domain</td><td><code>Domain</code></td><td>Domain contract with <code>questions()</code> and <code>transition()</code> (plus optional <code>initial()</code>, <code>view()</code>, <code>name</code>, <code>version</code>, <code>limits</code>).</td></tr>
+<tr><td>options.input</td><td><code>any</code></td><td>Input passed to <code>domain.initial()</code> on a fresh run.</td></tr>
+<tr><td>options.state</td><td><code>any?</code></td><td>Explicit starting state; overrides <code>initial()</code>.</td></tr>
+<tr><td>options.replay</td><td><code>string | object[] | null</code></td><td>JSONL trace string, file path, or trace row array to replay.</td></tr>
+<tr><td>options.fork</td><td><code>number?</code></td><td>Replay this many recorded steps, then continue live.</td></tr>
+<tr><td>options.trace</td><td><code>string?</code></td><td>Output path where the resulting trace JSONL is written.</td></tr>
+<tr><td>options.bool_threshold</td><td><code>number?</code></td><td>Threshold for converting <code>noul</code>/<code>bool</code> probabilities to booleans (default <code>0.5</code>).</td></tr>
+<tr><td>options.signal</td><td><code>AbortSignal?</code></td><td>Optional cancellation signal.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object</code></td><td><code>{ state, answers, trace, steps, ended, usage }</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Error</code></td><td><code>agent.switch() needs a decision_model — pass decision_model to Agent.factory()…</code></td></tr>
+<tr><td><code>Error</code></td><td>Domain validation errors (<code>switch: domain.questions must be a function</code>, etc.)</td></tr>
+<tr><td><code>Error</code></td><td>Decision endpoint/transport or question protocol errors.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-messages">messagesForProvider()</h3>
+<p>Build the OpenAI-shaped message array for the retained context window.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>—</td><td>No parameters.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object[]</code></td><td>System prompt plus visible context rows; hides invisible, system and reasoning rows and merges consecutive tool-call-only assistant rows.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-push-context">pushContext(item)</h3>
+<p>Append a row to the persistent context window.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>item</td><td><code>object</code></td><td>Context row such as <code>{ role, content, visible?, id? }</code>.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object</code></td><td>The stored row (with <code>visible: true</code> by default).</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-set-visible">setContextVisible(id, visible)</h3>
+<p>Show or hide context rows by id.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>id</td><td><code>string</code></td><td>Row id, or an id listed in a row’s <code>ids</code> array.</td></tr>
+<tr><td>visible</td><td><code>boolean</code></td><td>True to show, false to hide.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>boolean</code></td><td><code>true</code> if at least one row matched; otherwise <code>false</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-enqueue">enqueueUserAfterTools(content)</h3>
+<p>Queue a user message to be appended after the next tool results.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>content</td><td><code>string</code></td><td>Text to inject; blank strings are ignored.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>void</code></td><td>Queued for the next tool-result boundary.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-clear-history">clearHistory()</h3>
+<p>Remove every row from the retained context window.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>—</td><td>No parameters.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>void</code></td><td>No return value.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-history">history (getter / setter)</h3>
+<p>Read or replace the retained context window rows.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>value</td><td><code>object[]</code></td><td>Setter input; a non-array value clears the window.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object[]</code></td><td>Getter: the context window rows.</td></tr>
+<tr><td><code>void</code></td><td>Setter: no return value.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-last-assistant">lastAssistantResponse(result)</h3>
+<p>Extract the last assistant text from a provider completion.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>result</td><td><code>object</code></td><td>Provider completion object with a <code>choices</code> array.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>string | null</code></td><td>The last non-empty assistant text content, or <code>null</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h2 id="ref-decider">Decider methods</h2>
+
+<h3 id="ref-decider-constructor">constructor(options)</h3>
+<p>Create a decision-loop runner over a domain.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>options.domain</td><td><code>Domain</code></td><td>Domain contract with <code>questions()</code> and <code>transition()</code>.</td></tr>
+<tr><td>options.decide</td><td><code>function | null</code></td><td><code>async ({ state, questions, signal }) =&gt; response</code>; required for live runs, omitted for replay.</td></tr>
+<tr><td>options.describe</td><td><code>string?</code></td><td>Decision model label recorded in the trace metadata.</td></tr>
+<tr><td>options.bool_threshold</td><td><code>number?</code></td><td>Threshold for <code>noul</code>/<code>bool</code> answers (default <code>0.5</code>).</td></tr>
+<tr><td>options.signal</td><td><code>AbortSignal?</code></td><td>Optional cancellation signal.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Decider</code></td><td>A decider instance ready for <code>run()</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>Does not throw.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ref-decider-run">run(options)</h3>
+<p>Run the decision loop until the domain returns no questions, the step limit is reached, the run is aborted, or replay drifts/exhausts.</p>
+<h4>Inputs</h4>
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>options.input</td><td><code>any</code></td><td>Input passed to <code>domain.initial()</code> on a fresh run.</td></tr>
+<tr><td>options.state</td><td><code>any?</code></td><td>Explicit starting state; overrides <code>initial()</code>.</td></tr>
+<tr><td>options.replay</td><td><code>string | object[] | null</code></td><td>JSONL trace string or trace row array to replay.</td></tr>
+<tr><td>options.fork</td><td><code>number?</code></td><td>Replay this many recorded steps, then continue live.</td></tr>
+</tbody>
+</table>
+<h4>Outputs</h4>
+<h5>Return</h5>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>object</code></td><td><code>{ state, answers, trace, steps, ended, usage }</code>.</td></tr>
+</tbody>
+</table>
+<h5>Errors</h5>
+<table>
+<thead><tr><th>Code / Error</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>Error</code></td><td><code>switch: `domain` is required</code> or domain hook validation errors.</td></tr>
+<tr><td><code>Error</code></td><td><code>switch: a `decide` function is required for a live run</code></td></tr>
+<tr><td><code>Error</code></td><td>Protocol errors such as <code>switch: endpoint returned no answer for question …</code> or unsupported question type.</td></tr>
+</tbody>
+</table>
+
+        <h2 id="ref-errors">Outcomes and errors</h2>
+        <p>Agent runs reject on abort, exhausted retries or <code>max_turns</code> without a required output tool call. Decider outcomes report <code>ended</code> as <code>done</code>, <code>step limit</code>, <code>failed</code>, <code>drift</code>, <code>aborted</code> or <code>trace exhausted</code>; domain exceptions become a <code>failed</code> run with an error trace row.</p>
+      </article>
+
+      <article id="microagent" data-group="Reference" data-title="Microagent contract" data-symbol="layout">
+        <h1>Microagent contract</h1>
+        <p>A <em>microagent</em> is the focused subset of AGL agents defined in <a href="MICROAGENT.md">docs/MICROAGENT.md</a>. An agent is any AGL workflow; a microagent answers <strong>exactly one subjective decision</strong> and hands the result back to deterministic code.</p>
+        <h2 id="micro-invariants">The three load-bearing invariants</h2>
+        <table>
+          <thead><tr><th>Invariant</th><th>Rule</th></tr></thead>
+          <tbody>
+            <tr><td>Single decision</td><td>One question, one <a href="#ref-factory"><code>Agent.factory</code></a>, one <code>run</code>, one final output-tool call. Multiple output parameters are fine.</td></tr>
+            <tr><td>Typed output</td><td>A clear, strongly typed output schema the caller can consume directly.</td></tr>
+            <tr><td>Deterministic boundary</td><td>I/O, parsing, formatting, persistence and retries live in calling deterministic code, not inside the model.</td></tr>
+          </tbody>
+        </table>
+        <h2 id="micro-prompt">Prompt, input and schema</h2>
+        <p>Focus, not size: a microagent prompt may load whole rulebooks or migration guides as long as everything targets one question. Pass runtime values in explicit XML-style tags. Let output-tool parameter descriptions carry return-shape semantics; prefer schema names from the caller’s domain language. Split independent decisions into multiple microagents, and use plain deterministic code instead when a regex, lookup or parser can decide.</p>
+        <div class="note"><strong>Full contract.</strong> Read <a href="MICROAGENT.md">docs/MICROAGENT.md</a> for the complete guidance, retrospective quality checks and the appendix comparing this concept with Cloudflare Clairic’s System One extraction models.</div>
+      </article>
+
+      <nav id="outline" aria-label="On this page" hidden></nav>
+      <nav id="pager" aria-label="Adjacent chapters"></nav>
+    </div>
+  </main>
+</div>
+<dialog id="search" aria-label="Search documentation">
+  <div class="query" data-icon="search">
+    <input id="query" type="search" placeholder="Search topics, commands and errors…" aria-label="Search all chapters" role="combobox" aria-controls="results" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+    <button aria-label="Close search"><kbd>Esc</kbd></button>
+  </div>
+  <div id="results" role="listbox" aria-label="Search results"></div>
+  <div id="status" role="status"></div>
+</dialog>
+<dialog id="viewer" aria-label="Enlarged image">
+  <button class="square" data-icon="close" aria-label="Close image"></button>
+  <img alt="">
+</dialog>
+<script>
+(() => {
+  const $ = selector => document.querySelector(selector)
+  const all = selector => Array.from(document.querySelectorAll(selector))
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag)
+    if (text) node.textContent = text
+    if (cls) node.className = cls
+    return node
+  }
+  const icons = {
+    search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6',
+    close:'M6 6l12 12M6 18 18 6',
+    menu:'M3 6h18M3 12h18M3 18h18',
+    external:'M6 18 18 6M7 6h11v11',
+    arrow:'M3 12h17m-7-7 7 7-7 7',
+    sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+    moon:'M20.8 14A9 9 0 0 1 10 3.2a9 9 0 1 0 10.8 10.8Z',
+    book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+    layout:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 9h20M8 9v11',
+    rocket:'M8 16c0-6 6-13 13-13 0 7-7 13-13 13ZM9 10H5l-3 4 6 .5m6-.5v5l-4 3-.5-6M6 18l-3 3M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+    messages:'M16 9c0 3.4-3.1 6-7 6l-2-.2-4 1.3.8-3C2.7 12 2 10.7 2 9c0-3.4 3.1-6 7-6s7 2.6 7 6Zm2.8.8A5.6 5.6 0 0 1 22 15c0 1.5-.6 2.9-1.7 3.9l.7 2.7-4-1.2-2 .2a7 7 0 0 1-6-3',
+    bot:'M7 7h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Zm5 0V3H9M1.5 12v4m21-4v4M9 12v3m6-3v3',
+    shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 12l2.5 2.5 5-5',
+    folder:'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
+    box:'M12 2 2 7.5v10L12 23l10-5.5v-10ZM2 7.5 12 13l10-5.5M12 13v10M7 5l10 5',
+    branch:'M6 3v13m0 5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5ZM18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0 0c0 7-12 3-12 9',
+    pr:'M5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0 0v8m0 5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm14 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0-5V9q0-3-3-3h-4m3-3-3 3 3 3',
+    terminal:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 9l3 3-3 3m6 0h5',
+    workflow:'M9 2h6v6H9ZM2 16h6v6H2Zm14 0h6v6h-6Zm-4-8v4m-7 4v-4h14v4',
+    bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',
+    inbox:'M2 13 6 4h12l4 9v7H2ZM2 13h6l2 3h4l2-3h6',
+    factory:'M3 21V10l6 4v-4l6 4 1-11h4l1 18ZM7 17h1m3 0h1m3 0h1',
+    pause:'M8 5v14m8-14v14',
+    play:'M6 4l13 8-13 8Z',
+    chart:'M4 3v17h17M9 16v-4m5 4V6m5 10V9',
+    users:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21q0-6 7-6t7 6M17 4a4 4 0 0 1 0 8m1 3q4 1 4 6',
+    settings:'M3 7h4m4 0h10M3 17h11m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+    layers:'M12 2 2 7l10 5 10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+    'git-fork':'M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9M12 12v3M3 6a3 3 0 1 0 6 0 3 3 0 0 0-6 0M15 6a3 3 0 1 0 6 0 3 3 0 0 0-6 0M9 18a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
+    blocks:'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
+    keyboard:'M2 5h20v14H2Zm4 4h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M8 15.5h8',
+    help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 2.8q-1 .3-1 2M12 17h.1',
+    copy:'M9 9h12v12H9ZM15 6V3H3v12h3',
+    check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM7 12l3 3 7-7',
+    info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10v.3',
+    warn:'M12 2 1 21h22ZM12 10v4m0 3h.1'
+  }
+  function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
+    svg.setAttribute('class','icon')
+    svg.setAttribute('viewBox','0 0 24 24')
+    svg.setAttribute('aria-hidden','true')
+    const path = document.createElementNS(svg.namespaceURI,'path')
+    path.setAttribute('d',icons[name])
+    svg.append(path)
+    return svg
+  }
+  function link(id, label, cls) {
+    const a = el('a',label,cls)
+    a.href = '#' + id
+    return a
+  }
+  all('[data-icon]').forEach(node => node.prepend(icon(node.dataset.icon)))
+  all('.note').forEach(node => node.prepend(icon(node.classList[1] || 'info')))
+  const theme = $('#theme')
+  function updateTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark'
+    theme.replaceChildren(icon(dark ? 'sun' : 'moon'))
+    theme.title = dark ? 'Use light theme' : 'Use dark theme'
+    theme.setAttribute('aria-label',theme.title)
+  }
+  theme.onclick = () => {
+    const root = document.documentElement
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+    try { localStorage.setItem('agl.docs.theme', root.dataset.theme) } catch {}
+    updateTheme()
+  }
+  updateTheme()
+
+  const articles = all('article')
+  const chapters = []
+  const entries = []
+  const nav = $('#nav')
+  const outline = $('#outline')
+  const pager = $('#pager')
+  let group = ''
+  for (const article of articles) {
+    const { title, symbol, group: category } = article.dataset
+    if (category !== group) {
+      group = category
+      nav.append(el('div',group,'group'))
+    }
+    const item = link(article.id,title)
+    item.prepend(icon(symbol))
+    nav.append(item)
+    const headings = Array.from(article.querySelectorAll('h2, h3'))
+    chapters.push({article, item, headings, title})
+    let entry
+    for (const node of article.querySelectorAll('h1,h2,p,li,tr,pre,figcaption,.path')) {
+      if (node.matches('h1,h2')) {
+        const keywords = node.matches('h1') ? (article.dataset.keywords || '').toLowerCase().split(',') : []
+        entry = {title, name:node.textContent, id:node.id || article.id, body:'', keywords}
+        entries.push(entry)
+      } else {
+        const content = node.cells ? Array.from(node.cells, cell => cell.textContent).join(' ') : node.textContent
+        entry.body += ' ' + (node.dataset.label || '') + ' ' + content
+      }
+    }
+    if (article.id !== 'overview') {
+      const crumb = el('div',null,'crumbs')
+      const home = link('overview','Docs')
+      home.prepend(icon('book'))
+      crumb.append(home,' / ',category)
+      article.prepend(crumb)
+      const contents = el('details',null,'contents')
+      contents.append(el('summary','On this page'))
+      for (const h of headings) contents.append(link(h.id,h.textContent))
+      headings[0].before(contents)
+    }
+    for (const heading of headings) {
+      const anchor = link(heading.id,'#','permalink')
+      anchor.setAttribute('aria-label','Link to ' + heading.textContent)
+      heading.append(anchor)
+    }
+  }
+
+  const sidebar = $('#sidebar')
+  const menu = $('#menu')
+  const compact = matchMedia('(max-width:910px)')
+  function drawer(open) {
+    document.body.classList.toggle('open',open)
+    menu.setAttribute('aria-expanded',String(open))
+    $('main').inert = $('header').inert = open
+    if (open) {
+      $('#dismiss').focus()
+      $('#nav [aria-current]').scrollIntoView({block:'nearest'})
+    }
+    else if (compact.matches) menu.focus()
+  }
+  menu.onclick = () => drawer(true)
+  $('#dismiss').onclick = $('.shade').onclick = () => drawer(false)
+  compact.onchange = () => drawer(false)
+
+  const viewer = $('#viewer')
+  all('.shot,.diagram').forEach(img => {
+    const zoom = el('button',null,'zoom')
+    zoom.setAttribute('aria-label','Enlarge image. ' + img.alt)
+    img.before(zoom)
+    zoom.append(img)
+    zoom.onclick = () => {
+      $('#viewer img').src = img.src
+      $('#viewer img').alt = img.alt
+      viewer.showModal()
+    }
+  })
+  viewer.onclick = () => viewer.close()
+
+  const recordings = all('video[controls]')
+  if (location.protocol === 'file:') {
+    for (const video of recordings) {
+      const source = video.querySelector('source')
+      source.addEventListener('error', async () => {
+        const file = await fetch(source.src).then(response => response.blob()).catch(() => null)
+        if (!file) return
+        const resume = !video.paused
+        video.src = URL.createObjectURL(file)
+        if (resume) video.play().catch(() => {})
+      }, {once:true})
+    }
+  }
+
+
+  let current = 0
+  let sections = []
+  function trackHeading() {
+    if (!outline.offsetWidth) return
+    let selected = 0
+    sections.forEach(({heading},i) => {
+      if (heading.getBoundingClientRect().top < 130) selected = i
+    })
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) selected = sections.length - 1
+    sections.forEach(({a},i) => {
+      if (i === selected) a.setAttribute('aria-current','location')
+      else a.removeAttribute('aria-current')
+    })
+  }
+  function route() {
+    const aliases = new Map([['run','agent'], ['switch','decider'], ['demo','investigator'], ['api','reference']])
+    const id = location.hash.slice(1)
+    const dest = document.getElementById(aliases.get(id) || id)
+    const article = dest?.closest('article') || articles[0]
+    current = articles.indexOf(article)
+    if (document.body.classList.contains('open')) drawer(false)
+    for (const video of recordings) {
+      if (!article.contains(video)) video.pause()
+    }
+    for (const page of chapters) {
+      page.article.hidden = page.article !== article
+      if (page.article === article) page.item.setAttribute('aria-current','page')
+      else page.item.removeAttribute('aria-current')
+    }
+    const {title,item,headings} = chapters[current]
+    const contents = article.querySelector('.contents')
+    if (contents) contents.open = false
+    document.title = current ? title + ' · AGL docs' : 'AGL documentation'
+    if (item.offsetTop < sidebar.scrollTop || item.offsetTop + item.offsetHeight > sidebar.scrollTop + sidebar.clientHeight) {
+      sidebar.scrollTop = item.offsetTop - sidebar.clientHeight / 2
+    }
+    outline.hidden = !current
+    outline.replaceChildren(el('strong','On this page'))
+    sections = headings.map(heading => {
+      const a = link(heading.id,heading.firstChild.textContent)
+      if (heading.tagName === 'H3') a.className = 'sub'
+      outline.append(a)
+      return {heading,a}
+    })
+    pager.replaceChildren()
+    for (const step of [-1,1]) {
+      const page = chapters[current + step]
+      if (!page) continue
+      const a = link(page.article.id,page.title,step === 1 ? 'next' : 'prev')
+      a.prepend(el('small',step === 1 ? 'Next →' : '← Previous'))
+      pager.append(a)
+    }
+    const target = dest && article.contains(dest) && dest !== article ? dest : article.querySelector('h1')
+    target.tabIndex = -1
+    target.focus({preventScroll:true})
+    if (target.tagName === 'H1') window.scrollTo(0,0)
+    else target.scrollIntoView({block:'start'})
+    trackHeading()
+  }
+  window.addEventListener('scroll',trackHeading,{passive:true})
+  window.addEventListener('resize',trackHeading)
+  window.addEventListener('hashchange',route)
+  document.addEventListener('click',event => {
+    const a = event.target.closest('a[href^="#"]')
+    if (!a || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if (a.hash === '#content') return
+    if (a.hash === location.hash) {
+      event.preventDefault()
+      route()
+    }
+  })
+
+
+  for (const pre of all('pre[data-label]')) {
+    const raw = pre.textContent
+    const box = el('figure',null,'snippet')
+    const caption = el('figcaption',pre.dataset.label)
+    const copy = el('button','Copy','copy')
+    copy.prepend(icon('copy'))
+    copy.setAttribute('aria-label','Copy ' + pre.dataset.label)
+    copy.setAttribute('aria-live','polite')
+    let reset
+    copy.onclick = async () => {
+      clearTimeout(reset)
+      try {
+        await navigator.clipboard.writeText(raw)
+        copy.replaceChildren(icon('check'),'Copied')
+      } catch {
+        const range = document.createRange()
+        range.selectNodeContents(pre)
+        const selection = getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        copy.textContent = 'Selected · copy manually'
+      }
+      reset = setTimeout(() => copy.replaceChildren(icon('copy'),'Copy'),2400)
+    }
+    pre.before(box)
+    caption.append(copy)
+    box.append(caption,pre)
+    if (pre.hasAttribute('data-file') || pre.hasAttribute('data-fragment')) {
+      pre.replaceChildren()
+      const tokens = /^(?:[ \t]*- )?[ \t]*[\w-]+:|".*?"|'.*?'|^(?:---)$/gm
+      let position = 0
+      for (const part of raw.matchAll(tokens)) {
+        pre.append(raw.slice(position,part.index),el('span',part[0],part[0].endsWith(':') ? 'key' : 'string'))
+        position = part.index + part[0].length
+      }
+      pre.append(raw.slice(position))
+    }
+  }
+
+  const search = $('#search')
+  const query = $('#query')
+  const results = $('#results')
+  const status = $('#status')
+  const find = $('#find')
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#find kbd').textContent = '⌘ K'
+  for (const entry of entries) {
+    entry.body = entry.body.trim().replace(/\s+/g,' ')
+    entry.index = [entry.title,entry.name,entry.body,...entry.keywords].join(' ').toLowerCase()
+  }
+  let cursor = 0
+  function highlight(node,source,term) {
+    const start = term ? source.toLowerCase().indexOf(term) : -1
+    if (start === -1) node.append(source)
+    else node.append(source.slice(0,start),el('mark',source.slice(start,start + term.length)),source.slice(start + term.length))
+  }
+  function choose(index,scroll) {
+    const list = results.children
+    if (!list.length) {
+      query.removeAttribute('aria-activedescendant')
+      return
+    }
+    cursor = (index + list.length) % list.length
+    for (const option of list) option.setAttribute('aria-selected',String(option === list[cursor]))
+    query.setAttribute('aria-activedescendant',list[cursor].id)
+    if (scroll) list[cursor].scrollIntoView({block:'nearest'})
+  }
+  function lookup() {
+    const q = query.value.trim().toLowerCase()
+    const terms = q.split(/\s+/)
+    const rank = entry => {
+      const heading = entry.name.toLowerCase()
+      return (heading === q || entry.keywords.includes(q) ? 100 : 0) +
+        (heading.split(/\W+/).includes(q) ? 48 : 0) + (heading.includes(q) ? 35 : 0) +
+        (entry.index.includes(q) ? 10 : 0) + terms.filter(t => heading.includes(t)).length * 4
+    }
+    const hits = q ? entries.filter(entry => terms.every(t => entry.index.includes(t))).sort((a,b) => rank(b)-rank(a))
+      : ['quickstart','agent','decider','investigator','aigw','reference'].map(id => entries.find(e => e.id === id))
+    results.replaceChildren()
+    hits.forEach((entry,i) => {
+      const option = link(entry.id)
+      option.id = 'match-' + i
+      option.tabIndex = -1
+      option.setAttribute('role','option')
+      const title = el('strong')
+      const term = entry.index.includes(q) ? q : terms[0]
+      highlight(title,entry.name,term)
+      option.append(title)
+      const at = q ? entry.body.toLowerCase().indexOf(term) : -1
+      if (at !== -1) {
+        const start = Math.max(0,at-45)
+        const fragment = (start ? '…' : '') + entry.body.slice(start,start+140) + (start+140 < entry.body.length ? '…' : '')
+        highlight(option,fragment,term)
+      } else option.append(entry.title)
+      option.onmousemove = () => { if (cursor !== i) choose(i,false) }
+      option.onclick = () => search.close()
+      results.append(option)
+    })
+    results.scrollTop = 0
+    choose(0,false)
+    status.textContent = !hits.length ? 'No results. Try a shorter phrase or a field name.' :
+      (q ? hits.length + (hits.length === 1 ? ' result' : ' results') : 'Suggested topics') + '  ·  ↑ ↓ to select  ·  Enter to open'
+  }
+  find.onclick = () => {
+    query.value = ''
+    lookup()
+    search.showModal()
+    query.focus()
+  }
+  query.oninput = lookup
+  query.onkeydown = event => {
+    if (event.isComposing) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      choose(cursor + (event.key === 'ArrowDown' ? 1 : -1),true)
+    }
+    if (event.key === 'Enter') results.children[cursor]?.click()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      search.close()
+    }
+  }
+  $('#search button').onclick = () => search.close()
+  search.onclick = event => { if (event.target === search) search.close() }
+  document.addEventListener('keydown',event => {
+    if (event.defaultPrevented || event.isComposing || search.open || viewer.open) return
+    if (document.body.classList.contains('open')) {
+      if (event.key === 'Escape') drawer(false)
+      return
+    }
+    if (event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) {
+      event.preventDefault()
+      find.click()
+      return
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest?.('button, input, a, pre, summary, video')) return
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    if (step && articles[current+step]) location.hash = articles[current+step].id
+  })
+  route()
+})()
+</script>
+</body>
+</html>
