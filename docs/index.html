@@ -47,6 +47,9 @@ header { position:sticky; top:0; background:var(--paper); z-index:4; border-bott
 .brand { display:flex; align-items:center; text-decoration:none; gap:10px; font-size:22px; letter-spacing:-.9px; color:var(--ink); font-weight:740 }
 .brand span { font-size:16px; font-weight:520; color:var(--muted); letter-spacing:-.3px; display:flex; align-items:center; gap:13px }
 .brand span:before { content:""; display:inline-block; width:1px; height:21px; background:var(--line); transform:skewX(-18deg); margin-left:5px }
+.gh { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:550; color:var(--muted); text-decoration:none; padding:6px 8px; border-radius:8px; flex:none }
+.gh:hover { color:var(--ink); background:var(--soft) }
+.gh svg { width:18px; height:18px; flex:none; fill:currentColor; stroke:none }
 #find { margin-left:auto; display:flex; align-items:center; gap:9px; width:min(30vw,340px); font-size:14px; background:var(--rail); border:1px solid var(--line); border-radius:9px; padding:6px 10px 6px 12px; color:var(--muted) }
 #find:hover { border-color:var(--blue) }
 kbd { display:inline-block; font:500 .84em/1.5 var(--mono); border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 .4em; color:var(--text); background:var(--paper); white-space:nowrap }
@@ -300,6 +303,10 @@ h4 + table, h5 + table { margin-top:.45em }
       </svg>
       AGL <span>Docs</span>
     </a>
+    <a class="gh" href="https://github.com/mikesmullin/agl" aria-label="AGL on GitHub">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.2-3.09-.12-.29-.52-1.46.11-3.05 0 0 .98-.31 3.2 1.18a11.1 11.1 0 0 1 5.82 0c2.22-1.49 3.2-1.18 3.2-1.18.63 1.59.23 2.76.11 3.05.75.81 1.2 1.83 1.2 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      Github
+    </a>
     <button id="find" data-icon="search" aria-label="Search documentation" aria-keyshortcuts="Control+k Meta+k /"><span>Search docs…</span><kbd>Ctrl K</kbd></button>
     <button id="theme" class="square" aria-label="Switch theme"></button>
   </div>
@@ -413,6 +420,12 @@ if (result.category === 'billing' && result.urgent) {
 }</pre>
         <p>Run it from a checkout while the gateway is up:</p>
         <pre data-label="Shell · run the example">bun agent-structured.mjs</pre>
+        <pre data-label="Output · structured result">{
+  category: "billing",
+  urgent: true,
+  summary: "Customer card was declined twice at checkout today.",
+}</pre>
+        <p>That is the actual value returned by <code>triage.run()</code>, ready for deterministic code without parsing prose.</p>
         <div class="note check"><strong>Why this works unattended.</strong> AGL registers the output tool, returns its arguments as the run’s value when the model calls it, nudges the model if it answers in prose, and can ask a judge model for recovery coaching on the final turn. The model still chooses the judgment; the schema and loop enforce the shape.</div>
         <h2 id="first-plain-text">Freeform text and lastAssistantResponse()</h2>
         <p><a href="#ref-last-assistant"><code>Agent.lastAssistantResponse()</code></a> is a convenience for a secondary use case: when you just want the last assistant text from a freeform completion. Prefer the structured <code>output_tool</code> form above for anything deterministic code must consume.</p>
@@ -589,12 +602,12 @@ await agent.switch({ domain, replay: './runs/t1.jsonl' });
 await agent.switch({ domain, replay: jsonlString });
 await agent.switch({ domain, replay: trace, fork: 3 }); // replay 3, then live</pre>
         <p>Replay re-runs <code>questions()</code> and <code>transition()</code> from each recorded state and checks that the recorded question set still matches; if the domain changed since the trace was written, the run ends <code>drift</code> and records expected versus actual questions.</p>
-        <div class="note check"><strong>Where the power comes from.</strong> Guards in <code>transition()</code> can continue, backtrack, escalate or halt. Simple state rules become a specialist investigator: a few lines in <code>demo/investigator.mjs</code> navigate a changing diagnostic path, retry a failed SOP and stop at a clean conclusion.</div>
+        <div class="note check"><strong>Where the power comes from.</strong> Guards in <code>transition()</code> can continue, backtrack, escalate or halt. Simple state rules become a specialist investigator: a few lines in <a href="https://github.com/mikesmullin/agl/blob/main/demo/investigator.mjs"><code>demo/investigator.mjs</code></a> navigate a changing diagnostic path, retry a failed SOP and stop at a clean conclusion.</div>
       </article>
 
       <article id="investigator" data-group="Benchmark" data-title="Demo: Investigator" data-symbol="shield">
         <h1>Demo: Investigator</h1>
-        <p><code>demo/investigator.mjs</code> is a combined AGL Agent + Decider demo. Each run picks a random incident snapshot from <code>demo/fixtures/incidents/</code> (set <code>INCIDENT=INC-2047</code> to pin one), loads its markdown runbook and the GNOC severity rubric, and walks the incident-response FSM to a conclusion.</p>
+        <p><a href="https://github.com/mikesmullin/agl/blob/main/demo/investigator.mjs"><code>demo/investigator.mjs</code></a> is a combined AGL Agent + Decider demo. Each run picks a random incident snapshot from <a href="https://github.com/mikesmullin/agl/tree/main/demo/fixtures/incidents"><code>demo/fixtures/incidents/</code></a> (set <code>INCIDENT=INC-2047</code> to pin one), loads its markdown runbook and the GNOC severity rubric, and walks the incident-response FSM to a conclusion.</p>
         <h2 id="pipeline">The two-model pipeline</h2>
         <ol>
           <li><strong>assess</strong> — the decider classifies severity from the impact using <code>demo/fixtures/severity-rubric.md</code> (SEV1–SEV5).</li>
@@ -703,32 +716,32 @@ INCIDENT=INC-2047 bun demo/investigator.mjs</pre>
           <table>
             <thead><tr><th>Incident</th><th>Scenario</th></tr></thead>
             <tbody>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2041.json"><code>INC-2041</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2042.json"><code>INC-2042</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2043.json"><code>INC-2043</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2044.json"><code>INC-2044</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2045.json"><code>INC-2045</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2046.json"><code>INC-2046</code></a></td><td>Order queue poison message backlog</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2047.json"><code>INC-2047</code></a></td><td>Log volume full halts ingestion</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2048.json"><code>INC-2048</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2049.json"><code>INC-2049</code></a></td><td>Payment provider upstream 503 outage</td></tr>
-            <tr><td><a href="../demo/fixtures/incidents/inc-2050.json"><code>INC-2050</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2041.json"><code>INC-2041</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2042.json"><code>INC-2042</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2043.json"><code>INC-2043</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2044.json"><code>INC-2044</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2045.json"><code>INC-2045</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2046.json"><code>INC-2046</code></a></td><td>Order queue poison message backlog</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2047.json"><code>INC-2047</code></a></td><td>Log volume full halts ingestion</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2048.json"><code>INC-2048</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2049.json"><code>INC-2049</code></a></td><td>Payment provider upstream 503 outage</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/incidents/inc-2050.json"><code>INC-2050</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
             </tbody>
           </table>
           <h2 id="fixtures-runbooks">Fixtures: Runbooks</h2>
           <table>
             <thead><tr><th>Runbook</th><th>Scenario</th></tr></thead>
             <tbody>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2041.md"><code>inc-2041.md</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2042.md"><code>inc-2042.md</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2043.md"><code>inc-2043.md</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2044.md"><code>inc-2044.md</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2045.md"><code>inc-2045.md</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2046.md"><code>inc-2046.md</code></a></td><td>Order queue poison message backlog</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2047.md"><code>inc-2047.md</code></a></td><td>Log volume full halts ingestion</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2048.md"><code>inc-2048.md</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2049.md"><code>inc-2049.md</code></a></td><td>Payment provider upstream 503 outage</td></tr>
-            <tr><td><a href="../demo/fixtures/runbooks/inc-2050.md"><code>inc-2050.md</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2041.md"><code>inc-2041.md</code></a></td><td>Checkout 500s after EU feature flag rollout</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2042.md"><code>inc-2042.md</code></a></td><td>Search 500s after ranking-v2 deploy</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2043.md"><code>inc-2043.md</code></a></td><td>Payment DB connection pool exhaustion</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2044.md"><code>inc-2044.md</code></a></td><td>Expired TLS certificate breaks mobile API</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2045.md"><code>inc-2045.md</code></a></td><td>Cache stampede after short TTL deploy</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2046.md"><code>inc-2046.md</code></a></td><td>Order queue poison message backlog</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2047.md"><code>inc-2047.md</code></a></td><td>Log volume full halts ingestion</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2048.md"><code>inc-2048.md</code></a></td><td>Inventory DNS record missing after resolver change</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2049.md"><code>inc-2049.md</code></a></td><td>Payment provider upstream 503 outage</td></tr>
+            <tr><td><a href="https://github.com/mikesmullin/agl/blob/main/demo/fixtures/runbooks/inc-2050.md"><code>inc-2050.md</code></a></td><td>Mailer OAuth token expired after secret rotation</td></tr>
             </tbody>
           </table>
         </section>
