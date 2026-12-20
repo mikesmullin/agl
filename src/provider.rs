@@ -156,6 +156,12 @@ pub struct Choice {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
+pub struct PromptTokensDetails {
+    #[serde(default)]
+    pub cached_tokens: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct TokenUsage {
     #[serde(default)]
     pub prompt_tokens: Option<u64>,
@@ -163,6 +169,19 @@ pub struct TokenUsage {
     pub completion_tokens: Option<u64>,
     #[serde(default)]
     pub total_tokens: Option<u64>,
+    #[serde(default)]
+    pub prompt_tokens_details: Option<PromptTokensDetails>,
+    #[serde(default)]
+    pub prompt_cache_hit_tokens: Option<u64>,
+}
+
+impl TokenUsage {
+    pub fn cached_tokens(&self) -> Option<u64> {
+        self.prompt_tokens_details
+            .as_ref()
+            .and_then(|d| d.cached_tokens)
+            .or(self.prompt_cache_hit_tokens)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
